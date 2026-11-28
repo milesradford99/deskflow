@@ -8,6 +8,10 @@
 
 #include "ScreenshotEditor.h"
 
+#ifdef Q_OS_MACOS
+#include "gui/OSXHelpers.h"
+#endif
+
 #include <QApplication>
 #include <QDir>
 #include <QDrag>
@@ -90,7 +94,12 @@ void ScreenshotThumbnail::present(const QImage &image, QScreen *screen, int seco
   m_slide->setEndValue(m_restPos);
   move(m_slide->startValue().toPoint());
   show();
+#ifdef Q_OS_MACOS
+  // never raise(): on macOS that activates the app and brings the main window forward
+  macOSOrderFrontWithoutActivating(this);
+#else
   raise();
+#endif
   m_slide->start();
   restartTimer(m_seconds * 1000);
   update();
