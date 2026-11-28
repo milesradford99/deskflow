@@ -189,8 +189,16 @@ MainWindow::MainWindow()
   restoreWindow();
 
 #ifdef Q_OS_MACOS
-  // Route native quits (Cmd+Q / Apple menu Quit / Dock "Quit") to the usual close-to-tray decision instead.
-  installQuitHandler([this] { return !maybeHideToTray(); });
+  // Route the user's own quits (Cmd+Q / Apple menu Quit / Dock "Quit") to the usual close-to-tray
+  // decision. A quit from another app (System Settings' "Quit & Reopen" after a permission change)
+  // must really quit: hiding instead left System Settings waiting and the app unresponsive.
+  installQuitHandler([this](bool fromAnotherApp) {
+    if (fromAnotherApp) {
+      m_forceQuit = true;
+      return true;
+    }
+    return !maybeHideToTray();
+  });
 #endif
 }
 MainWindow::~MainWindow()
@@ -1157,8 +1165,10 @@ bool MainWindow::maybeHideToTray()
   }
 
   if (Settings::value(Settings::Gui::CloseReminder).toBool()) {
-    messages::showCloseReminder(this);
     Settings::setValue(Settings::Gui::CloseReminder, false);
+    // Not from here: this can run inside macOS's quit handling, where a modal dialog blocks
+    // the app (and whoever asked it to quit) until it is answered behind the hidden window.
+    QTimer::singleShot(0, this, [] { messages::showCloseReminder(nullptr); });
   }
   Settings::setValue(Settings::Gui::WindowGeometry, geometry());
   qDebug() << "hiding to tray";
@@ -1168,7 +1178,7 @@ bool MainWindow::maybeHideToTray()
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-  if (event->spontaneous() && maybeHideToTray()) {
+  if (event->spontaneous() && !m_forceQuit && maybeHideToTray()) {
     event->ignore();
     return;
   }

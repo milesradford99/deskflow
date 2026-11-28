@@ -22,7 +22,7 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 namespace {
-std::function<bool()> s_shouldQuit;
+std::function<bool(bool)> s_shouldQuit;
 IMP s_originalShouldTerminate = nullptr;
 BOOL s_isSystemShuttingDown = NO;
 } // namespace
@@ -125,10 +125,28 @@ void macOSNativeHide()
   [[NSApplication sharedApplication] setActivationPolicy:NSApplicationActivationPolicyAccessory];
 }
 
+//! True when the quit being handled is an Apple event from another process, except the Dock
+//! (its "Quit" item is the user's own choice, like Cmd+Q).
+static bool quitRequestedByAnotherApp()
+{
+  NSAppleEventDescriptor *event = [[NSAppleEventManager sharedAppleEventManager] currentAppleEvent];
+  if (event == nil || event.eventClass != kCoreEventClass || event.eventID != kAEQuitApplication)
+    return false;
+  NSAppleEventDescriptor *pidDescriptor = [event attributeDescriptorForKeyword:keySenderPIDAttr];
+  if (pidDescriptor == nil)
+    return false;
+  const pid_t pid = pidDescriptor.int32Value;
+  if (pid == 0 || pid == getpid())
+    return false;
+  NSString *sender = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].bundleIdentifier;
+  qInfo("quit requested by %s (pid %d)", sender ? sender.UTF8String : "unknown", static_cast<int>(pid));
+  return ![sender isEqualToString:@"com.apple.dock"];
+}
+
 static NSApplicationTerminateReply deskflow_applicationShouldTerminate(id self, SEL _cmd, NSApplication *sender)
 {
   // Don't intercept a system shutdown (or logoff/restart)
-  if (!s_isSystemShuttingDown && s_shouldQuit && !s_shouldQuit()) {
+  if (!s_isSystemShuttingDown && s_shouldQuit && !s_shouldQuit(quitRequestedByAnotherApp())) {
     return NSTerminateCancel;
   }
 
@@ -141,7 +159,7 @@ static NSApplicationTerminateReply deskflow_applicationShouldTerminate(id self, 
   return NSTerminateNow;
 }
 
-void installQuitHandler(std::function<bool()> shouldQuit)
+void installQuitHandler(std::function<bool(bool)> shouldQuit)
 {
   s_shouldQuit = std::move(shouldQuit);
 

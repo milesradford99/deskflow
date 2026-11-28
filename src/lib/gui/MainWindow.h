@@ -211,6 +211,8 @@ private:
   VersionChecker m_versionChecker;
   bool m_secureSocket = false;
   bool m_saveOnExit = true;
+  //! Another app asked us to quit (macOS): close for real instead of hiding to the tray.
+  bool m_forceQuit = false;
   bool m_clientErrorVisible = false;
   ServerConfig m_serverConfig;
   deskflow::gui::CoreProcess m_coreProcess;
