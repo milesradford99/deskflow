@@ -214,6 +214,10 @@ jobs:
           APPLE_NOTARIZE_PWD: ${{ secrets.APPLE_NOTARIZE_PWD }}
           APPLE_CODESIGN_DEV: ${{ secrets.APPLE_CODESIGN_DEV }}
         run: |
+          if [ -z "$APPLE_CODESIGN_DEV" ]; then
+            echo "::notice::No Developer ID (APPLE_CODESIGN_DEV) configured, skipping notarization"
+            exit 0
+          fi
           [[ "$APPLE_CODESIGN_DEV" =~ ^Developer\ ID\ Application:\ .+\ \(([A-Z0-9]+)\)$ ]]
           APPLE_NOTARIZE_TEAM="${BASH_REMATCH[1]}"
           xcrun codesign -s "${APPLE_CODESIGN_DEV}" build/deskflow[-_]*.dmg
