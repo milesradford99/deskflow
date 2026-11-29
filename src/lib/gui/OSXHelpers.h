@@ -20,7 +20,14 @@ class QWidget;
 /// Bring an overlay window to the front without activating the app (QWidget::raise() activates
 /// the whole app on macOS, which also brings the main window forward).
 void macOSOrderFrontWithoutActivating(QWidget *window);
-void installQuitHandler(std::function<bool()> shouldQuit);
+/**
+ * @brief Decide what a native quit (Cmd+Q, the app menu, the Dock, another app) does.
+ * @param shouldQuit Gets true when another app asked us to quit (System Settings' "Quit &
+ * Reopen" after a permission change, an installer, logout): that must really quit, without
+ * hiding to the tray or showing a dialog, or the other app waits on a process that never exits.
+ * Return false to cancel the quit.
+ */
+void installQuitHandler(std::function<bool(bool fromAnotherApp)> shouldQuit);
 
 /// NSPasteboard change count, increments every time the general pasteboard changes.
 long macPasteboardChangeCount();
