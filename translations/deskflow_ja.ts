@@ -2173,6 +2173,97 @@ Copy something on any of your computers and it will show up here.</source>
     </message>
 </context>
 <context>
+    <name>deskflow::gui::clipboard::CopyFeedback</name>
+    <message>
+        <source>Hello from Deskflow! Copy anything to see it here.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>from %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Marked as a password or secret, so it is not shown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Content that can&apos;t be previewed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image %1 × %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 file</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 files</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 character</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>same as before</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cut didn&apos;t work</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy didn&apos;t work</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>this app</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Secure input is on (a password field or Secure Keyboard Entry); %1 may block copying</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The clipboard didn&apos;t change in %1: nothing was selected, or it can&apos;t be copied there</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Your copy was replaced</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 shared its clipboard right after, so that is what will paste now</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>deskflow::gui::pages::ClipboardPage</name>
     <message>
         <source>Clipboard History</source>
@@ -2321,6 +2412,26 @@ Copy something on any of your computers and it will show up here.</source>
     </message>
     <message>
         <source>A short ripple around the cursor when it comes to this computer, so it is easy to find.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copying</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What you copied</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A short hint at the bottom of the screen after every copy, from a shortcut, a menu or another computer, with a preview of the text, image or files.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>When a copy doesn&apos;t work</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Says why when ⌘C or ⌘X leaves the clipboard unchanged. Copying from a context menu can&apos;t be checked: no hint means it didn&apos;t work. Needs Accessibility access.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

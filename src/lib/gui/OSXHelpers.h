@@ -37,3 +37,14 @@ bool macPasteboardIsConcealed();
 bool macScreenCaptureAllowed();
 /// Ask for screen recording access; macOS shows its prompt only the first time.
 void macRequestScreenCaptureAccess();
+
+/**
+ * @brief Call back whenever Cmd+C or Cmd+X is pressed in any app.
+ * Needs Accessibility access; without it nothing is reported. Installed once, later calls replace the callback.
+ * @param pressed Gets true for Cmd+X (cut) and false for Cmd+C (copy), with the name of the frontmost app.
+ */
+void macMonitorCopyShortcuts(std::function<void(bool cut, const QString &appName)> pressed);
+/// True while an app has secure keyboard input on (a password field, Terminal's Secure Keyboard Entry).
+bool macSecureInputEnabled();
+/// Let an overlay window float over every Space and over full-screen apps, above normal windows.
+void macMakeFloatingOverlay(QWidget *window);

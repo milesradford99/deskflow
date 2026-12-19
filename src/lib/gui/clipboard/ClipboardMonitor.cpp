@@ -27,6 +27,10 @@ namespace {
 
 // How long a core log line and the matching clipboard change may be apart.
 constexpr qint64 kSourceWindowMs = 2500;
+// How late a core log line may still name the source of the copy hint already on screen.
+constexpr qint64 kHintSourceWindowMs = 1000;
+// Height of the image preview in the copy hint (enough for a 2x screen).
+constexpr int kThumbnailHeight = 96;
 
 // Markers that password managers and other apps use to keep content out of clipboard history.
 const QStringList kSensitiveFormats = {
@@ -85,8 +89,44 @@ ClipboardMonitor::ClipboardMonitor(ClipboardHistoryModel *model, QObject *parent
 void ClipboardMonitor::setEnabled(bool enabled)
 {
   m_enabled = enabled;
-  if (m_poll)
-    enabled ? m_poll->start() : m_poll->stop();
+  updatePolling();
+}
+
+void ClipboardMonitor::setNotifyEnabled(bool enabled)
+{
+  m_notify = enabled;
+  updatePolling();
+}
+
+void ClipboardMonitor::updatePolling()
+{
+  if (!m_poll)
+    return;
+  if (m_enabled || m_notify) {
+    if (!m_poll->isActive()) {
+#if defined(Q_OS_MACOS)
+      // don't report whatever changed while nobody was watching
+      m_lastChangeCount = macPasteboardChangeCount();
+#endif
+      m_poll->start();
+    }
+  } else {
+    m_poll->stop();
+  }
+}
+
+void ClipboardMonitor::checkNow()
+{
+#if defined(Q_OS_MACOS)
+  if (!m_enabled && !m_notify)
+    return;
+  const long count = macPasteboardChangeCount();
+  if (count == m_lastChangeCount)
+    return;
+  m_lastChangeCount = count;
+  m_debounce->stop();
+  readClipboard();
+#endif
 }
 
 void ClipboardMonitor::setPaused(bool paused)
@@ -123,6 +163,13 @@ void ClipboardMonitor::handleCoreLogLine(const QString &line)
 
 void ClipboardMonitor::attributeSource(const QString &source)
 {
+  // The copy hint for this change may already be on screen.
+  if (m_notify && !m_lastCopyHasSource && m_lastCopyTimer.isValid() &&
+      m_lastCopyTimer.elapsed() < kHintSourceWindowMs) {
+    m_lastCopyHasSource = true;
+    Q_EMIT copySourceResolved(source);
+  }
+
   // The clipboard change may already have been recorded.
   if (!m_lastAddedId.isEmpty() && m_lastAddedTimer.isValid() && m_lastAddedTimer.elapsed() < kSourceWindowMs) {
     if (const auto *item = m_model->item(m_lastAddedId); item && item->source.isEmpty()) {
@@ -195,15 +242,47 @@ void ClipboardMonitor::pollPasteboard()
 
 void ClipboardMonitor::readClipboard()
 {
-  if (!m_enabled)
+  if (!m_enabled && !m_notify)
     return;
 
   const auto *mime = m_clipboard->mimeData(QClipboard::Clipboard);
   if (!mime)
     return;
 
-  if (m_paused)
+  bool markedSensitive = isSensitive(mime);
+#if defined(Q_OS_MACOS)
+  markedSensitive = markedSensitive || macPasteboardIsConcealed();
+#endif
+
+  QImage image;
+  auto item = itemFromMimeData(mime, &image);
+
+  const bool hasPendingSource = !m_pendingSource.isEmpty() && m_pendingSourceTimer.elapsed() < kSourceWindowMs;
+
+  if (m_notify) {
+    CopyEvent event;
+    event.sensitive = markedSensitive;
+    event.item = item;
+    if (markedSensitive && event.item.has_value()) {
+      // keep only what is needed to tell one copy from the next
+      event.item->text.clear();
+      event.item->html.clear();
+      event.item->urls.clear();
+    } else if (!image.isNull()) {
+      event.thumbnail =
+          image.height() > kThumbnailHeight ? image.scaledToHeight(kThumbnailHeight, Qt::SmoothTransformation) : image;
+    }
+    if (hasPendingSource)
+      event.source = m_pendingSource;
+    m_lastCopyHasSource = !event.source.isEmpty();
+    m_lastCopyTimer.start();
+    Q_EMIT copied(event);
+  }
+
+  if (!m_enabled || m_paused) {
+    m_pendingSource.clear();
     return;
+  }
 
   if (m_ignoreNext) {
     m_ignoreNext = false;
@@ -212,29 +291,27 @@ void ClipboardMonitor::readClipboard()
     return;
   }
 
-  bool sensitive = m_ignoreSensitive && isSensitive(mime);
-#if defined(Q_OS_MACOS)
-  sensitive = sensitive || (m_ignoreSensitive && macPasteboardIsConcealed());
-#endif
-  if (sensitive) {
+  if (m_ignoreSensitive && markedSensitive) {
     qDebug() << "clipboard history: skipped content marked as sensitive";
     m_pendingSource.clear();
     return;
   }
 
-  QImage image;
-  auto item = itemFromMimeData(mime, &image);
-  if (!item.has_value())
+  if (!item.has_value()) {
+    m_pendingSource.clear();
     return;
+  }
 
   if (!m_selfSetHash.isEmpty()) {
     const bool ours = item->hash == m_selfSetHash;
     m_selfSetHash.clear();
-    if (ours)
+    if (ours) {
+      m_pendingSource.clear();
       return;
+    }
   }
 
-  if (!m_pendingSource.isEmpty() && m_pendingSourceTimer.elapsed() < kSourceWindowMs)
+  if (hasPendingSource)
     item->source = m_pendingSource;
   m_pendingSource.clear();
 
