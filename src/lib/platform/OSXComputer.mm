@@ -655,10 +655,9 @@ void OSXComputer::fakeMouseWheel(ScrollDelta delta) const
 }
 
 namespace {
-// While off this computer, check this often that the cursor is still parked and hidden. The
-// server checks more often: its cursor is the one the user's hand is on.
-constexpr double kPrimaryCursorCheckInterval = 0.1;
-constexpr double kSecondaryCursorCheckInterval = 0.5;
+// While off this computer, check this often that the cursor is still parked and hidden (server)
+// or whether someone moved this computer's own mouse (client).
+constexpr double kCursorCheckInterval = 0.1;
 
 void setsCursorInBackground()
 {
@@ -788,10 +787,17 @@ void OSXComputer::guardHiddenCursor()
   bool reassert = m_cursorReassertPending.exchange(false);
 
   if (m_cursorParking.isParked()) {
-    if (reassert && m_isPrimary) {
+    if (reassert) {
       // the display layout may have changed under the parked cursor
       parkCursor();
-    } else if (m_isPrimary && m_cursorParking.hasDrifted(liveCursorPosition())) {
+    } else if (m_cursorParking.hasDrifted(liveCursorPosition())) {
+      if (!m_isPrimary) {
+        // nobody else moves a client's hidden cursor: someone is using this computer's own
+        // mouse, so it gets its cursor back (the server's next enter takes it over again)
+        LOG_INFO("local mouse moved, showing the cursor");
+        showCursor();
+        return;
+      }
       // the server's cursor moves with the mouse again: something coupled it back
       LOG_DEBUG("cursor got loose while on another computer");
       parkCursor();
@@ -807,8 +813,7 @@ void OSXComputer::startCursorGuard()
 {
   if (m_cursorTimer != nullptr)
     return;
-  m_cursorTimer =
-      m_events->newTimer(m_isPrimary ? kPrimaryCursorCheckInterval : kSecondaryCursorCheckInterval, nullptr);
+  m_cursorTimer = m_events->newTimer(kCursorCheckInterval, nullptr);
   m_events->addHandler(EventTypes::Timer, m_cursorTimer, [this](const auto &) { guardHiddenCursor(); });
 }
 
@@ -880,8 +885,10 @@ void OSXComputer::enable()
 
     hideCursor();
 
-    // warp the mouse to the cursor center
+    // warp the mouse to the cursor center, and keep watching it there: if it moves, someone
+    // is using this computer's own mouse
     fakeMouseMove(m_xCenter, m_yCenter);
+    m_cursorParking.park({m_xCenter, m_yCenter}, {m_xCenter, m_yCenter});
 
     // there may be a better way to do this, but we register an event handler even if we're
     // not on the primary display (acting as a client). This way, if a local event comes in

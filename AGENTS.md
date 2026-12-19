@@ -120,6 +120,14 @@ switching and display changes (NSWorkspace / CG callbacks set a flag). Re-hiding
 `CGDisplayShowCursor`+`CGDisplayHideCursor` pair so the hide count stays at one.
 `CGCursorIsVisible()` only reports our own hide count and says "hidden" while the cursor is on
 screen: never use it to detect a visible cursor (the first fix attempt did, and never fired).
+On a client the guard also watches the parked cursor: if it moved, someone used that Mac's own
+mouse, so the cursor is shown again (the next enter/leave takes over as usual).
+
+**Quitting on macOS**: System Settings' "Quit & Reopen" sends a quit to every process of the
+bundle, the core included. The core's `main()` stops the core thread on `aboutToQuit` and never
+waits more than 5 s for it; the GUI terminates (SIGTERM) and reaps the core in
+`CoreProcess::cleanup()` because no event loop is left to send the IPC stop, stops answering its
+instance socket on `aboutToQuit`, and a new GUI waits up to ~5 s for a dying one to go away.
 
 **Displays and edges** (`deskflow/DisplayLayout`, `IPlatformComputer::getDisplays()`): a
 computer's shape is the box around its displays, but `Server::onMouseMovePrimary` maps a

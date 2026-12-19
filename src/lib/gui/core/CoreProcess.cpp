@@ -33,6 +33,8 @@
 namespace deskflow::gui {
 
 const int kRetryDelay = 1000;
+//! How long quitting waits for the core to stop, twice at most.
+const int kExitWaitMs = 2000;
 const auto kLineSplitRegex = QRegularExpression("\r|\n|\r\n");
 
 QString CoreProcess::processModeToString(const Settings::ProcessMode mode)
@@ -586,6 +588,21 @@ void CoreProcess::cleanup()
   if (isDesktop && isRunning) {
     stop();
   }
+
+#ifndef Q_OS_WIN
+  // This runs on the way out, when no event loop is left to send the stop request above. Ask
+  // the core to stop with a signal instead (it handles SIGTERM like a stop request, so it can
+  // show its cursor again and say goodbye), and make sure it is gone before we are: whoever
+  // asked us to quit (System Settings' "Quit & Reopen") waits for every process of the app.
+  if (isDesktop && m_process && m_process->state() != QProcess::NotRunning) {
+    m_process->terminate();
+    if (!m_process->waitForFinished(kExitWaitMs)) {
+      qWarning("core process did not stop in time, killing it");
+      m_process->kill();
+      m_process->waitForFinished(kExitWaitMs);
+    }
+  }
+#endif
 }
 
 QPair<bool, QString> CoreProcess::persistServerConfig() const

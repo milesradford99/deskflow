@@ -150,6 +150,9 @@ MainWindow::MainWindow()
   // In case of a previous crash remove first
   QLocalServer::removeServer(m_guiSocketName);
   m_guiDupeChecker->listen(m_guiSocketName);
+  // Stop answering as soon as we start quitting: a new instance (System Settings' "Quit &
+  // Reopen") waits for us to be gone instead of handing itself over to a dying process.
+  connect(qApp, &QCoreApplication::aboutToQuit, m_guiDupeChecker, &QLocalServer::close);
 
   m_clipboardHistory = new deskflow::gui::clipboard::ClipboardHistory(this, this);
   m_screenshotTool = new deskflow::gui::screenshot::ScreenshotTool(this, this);

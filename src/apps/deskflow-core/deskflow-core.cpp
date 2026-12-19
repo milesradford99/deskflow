@@ -22,10 +22,18 @@
 #endif
 
 #include <QApplication>
+#include <QDeadlineTimer>
 #include <QFileInfo>
 #include <QSharedMemory>
 #include <QTextStream>
 #include <QThread>
+
+#include <cstdlib>
+
+namespace {
+//! How long the core may take to stop once the process has been asked to quit.
+constexpr int kCoreStopTimeoutMs = 5000;
+} // namespace
 
 void qtMessageHandler(QtMsgType type, const QMessageLogContext &context, const QString &message)
 {
@@ -129,10 +137,19 @@ int main(int argc, char **argv)
 
   QThread coreThread;
   QObject::connect(&coreThread, &QThread::finished, &app, &QApplication::quit);
+  // The Qt event loop can also end without the core asking: on macOS another app may send us
+  // a quit (System Settings' "Quit & Reopen" after a permission change goes to every process
+  // of the bundle). Then the core has to stop too, or the wait below never returns and the
+  // process hangs until it is force quit.
+  QObject::connect(&app, &QCoreApplication::aboutToQuit, coreApp, [coreApp] { coreApp->quit(); }, Qt::DirectConnection);
   coreApp->run(coreThread);
 
   int exitCode = QApplication::exec();
-  coreThread.wait();
+  if (!coreThread.wait(QDeadlineTimer(kCoreStopTimeoutMs))) {
+    // never hang on the way out: whoever asked us to quit is waiting for this process to end
+    LOG_ERR("core did not stop within %d ms, exiting anyway", kCoreStopTimeoutMs);
+    std::_Exit(s_exitFailed);
+  }
 
   if (exitCode == s_exitSuccess) {
     exitCode = coreApp->getExitCode();
