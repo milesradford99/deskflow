@@ -277,6 +277,10 @@ private:
   std::vector<deskflow::DisplayRect> m_displays;
   //! Set from any thread when the hidden cursor may have been shown again.
   std::atomic<bool> m_cursorReassertPending{false};
+  //! The cursor is hidden because another computer has it (read by the event tap thread).
+  std::atomic<bool> m_cursorAway{false};
+  //! Client: the event tap saw this computer's own mouse being used while the cursor was away.
+  std::atomic<bool> m_localMouseSeen{false};
   //! NSWorkspace notification observers (id), released in the destructor.
   std::vector<void *> m_workspaceObservers;
 

@@ -41,6 +41,7 @@
 #include <libproc.h>
 #include <mach-o/dyld.h>
 #include <math.h>
+#include <unistd.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -721,6 +722,7 @@ void OSXComputer::showCursor()
   logCursorVisibility();
 
   m_cursorHidden = false;
+  m_cursorAway = false;
 }
 
 void OSXComputer::hideCursor()
@@ -741,6 +743,8 @@ void OSXComputer::hideCursor()
   CGAssociateMouseAndMouseCursorPosition(true);
 
   m_cursorHidden = true;
+  m_localMouseSeen = false;
+  m_cursorAway = true;
   startCursorGuard();
 }
 
@@ -786,6 +790,12 @@ void OSXComputer::guardHiddenCursor()
 
   bool reassert = m_cursorReassertPending.exchange(false);
 
+  if (!m_isPrimary && m_localMouseSeen.exchange(false)) {
+    LOG_INFO("local mouse used, showing the cursor");
+    showCursor();
+    return;
+  }
+
   if (m_cursorParking.isParked()) {
     if (reassert) {
       // the display layout may have changed under the parked cursor
@@ -794,7 +804,7 @@ void OSXComputer::guardHiddenCursor()
       if (!m_isPrimary) {
         // nobody else moves a client's hidden cursor: someone is using this computer's own
         // mouse, so it gets its cursor back (the server's next enter takes it over again)
-        LOG_INFO("local mouse moved, showing the cursor");
+        LOG_INFO("local mouse moved the cursor, showing it");
         showCursor();
         return;
       }
@@ -1862,19 +1872,32 @@ bool OSXComputer::HotKeyItem::operator<(const HotKeyItem &x) const
 CGEventRef
 OSXComputer::handleCGInputEventSecondary(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon)
 {
-  // this fix is really screwing with the correct show/hide behavior. it
-  // should be tested better before reintroducing.
-  return event;
+  auto *computer = static_cast<OSXComputer *>(refcon);
 
-  OSXComputer *computer = (OSXComputer *)refcon;
-  if (computer->m_cursorHidden && type == kCGEventMouseMoved) {
+  switch (type) {
+  case kCGEventTapDisabledByTimeout:
+  case kCGEventTapDisabledByUserInput:
+    // keep watching: the system turns a tap off if it was slow once
+    CGEventTapEnable(computer->m_eventTapPort, true);
+    break;
 
-    CGPoint pos = CGEventGetLocation(event);
-    if (pos.x != computer->m_xCenter || pos.y != computer->m_yCenter) {
-
-      LOG_DEBUG("show cursor on secondary, type=%d pos=%d,%d", type, pos.x, pos.y);
-      computer->showCursor();
+  case kCGEventMouseMoved:
+  case kCGEventLeftMouseDragged:
+  case kCGEventRightMouseDragged:
+  case kCGEventOtherMouseDragged:
+  case kCGEventLeftMouseDown:
+  case kCGEventRightMouseDown:
+  case kCGEventOtherMouseDown:
+  case kCGEventScrollWheel:
+    // Only the hand on this computer's own mouse: what we post for the server carries our pid.
+    // The guard shows the cursor on its next tick, on the event queue's thread.
+    if (computer->m_cursorAway && CGEventGetIntegerValueField(event, kCGEventSourceUnixProcessID) != getpid()) {
+      computer->m_localMouseSeen = true;
     }
+    break;
+
+  default:
+    break;
   }
   return event;
 }
