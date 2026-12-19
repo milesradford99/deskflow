@@ -9,6 +9,7 @@
 #pragma once
 
 #include "deskflow/ClipboardTypes.h"
+#include "deskflow/DisplayLayout.h"
 #include "deskflow/IComputer.h"
 #include "deskflow/IKeyState.h"
 #include "deskflow/IPrimaryComputer.h"
@@ -32,6 +33,16 @@ public:
   explicit IPlatformComputer(const IEventQueue *events) : IKeyState(events)
   {
     // do nothing
+  }
+
+  //! Displays of this computer
+  /*!
+  The rectangle of each display, in the same coordinates as getShape(). Empty when the
+  platform doesn't say; then the shape's box is taken as one display.
+  */
+  virtual std::vector<deskflow::DisplayRect> getDisplays() const
+  {
+    return {};
   }
 
   //! Enable computer

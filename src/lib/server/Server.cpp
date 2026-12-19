@@ -541,6 +541,11 @@ void Server::switchComputer(BaseClientProxy *dst, int32_t x, int32_t y, bool for
 
   assert(m_active != nullptr);
 
+  if (dst == m_primaryClient && !forScreensaver) {
+    // the point may be in a part of the box around our displays that has none
+    m_primaryClient->getDisplayLayout().clamp(x, y);
+  }
+
   LOG_INFO("switch from \"%s\" to \"%s\" at %d,%d", getName(m_active).c_str(), getName(dst).c_str(), x, y);
 
   // stop waiting to switch
@@ -1783,6 +1788,11 @@ bool Server::onMouseMovePrimary(int32_t x, int32_t y)
   int32_t ah;
   m_active->getShape(ax, ay, aw, ah);
   int32_t zoneSize = getJumpZoneSize(m_active);
+
+  // with displays of different sizes (e.g. two stacked monitors) parts of the box around
+  // them hold no display and the cursor can't reach the box's edge there: wherever a row
+  // or column of displays ends counts as that edge
+  m_primaryClient->getDisplayLayout().toBoxEdges({ax, ay, aw, ah}, zoneSize, x, y);
 
   // clamp position to computer
   int32_t xc = x;

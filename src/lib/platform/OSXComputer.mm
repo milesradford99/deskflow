@@ -230,6 +230,12 @@ OSXComputer::~OSXComputer()
   delete m_carbonLoopReady;
 }
 
+std::vector<deskflow::DisplayRect> OSXComputer::getDisplays() const
+{
+  std::scoped_lock lock(m_displaysMutex);
+  return m_displays;
+}
+
 void *OSXComputer::getEventTarget() const
 {
   return const_cast<OSXComputer *>(this);
@@ -1516,9 +1522,18 @@ bool OSXComputer::updateComputerShape()
 
   // get smallest rect enclosing all display rects
   CGRect totalBounds = CGRectZero;
+  std::vector<deskflow::DisplayRect> rects;
   for (CGDisplayCount i = 0; i < displayCount; ++i) {
     CGRect bounds = CGDisplayBounds(displays[i]);
     totalBounds = CGRectUnion(totalBounds, bounds);
+    rects.push_back(
+        {static_cast<int32_t>(bounds.origin.x), static_cast<int32_t>(bounds.origin.y),
+         static_cast<int32_t>(bounds.size.width), static_cast<int32_t>(bounds.size.height)}
+    );
+  }
+  {
+    std::scoped_lock lock(m_displaysMutex);
+    m_displays = std::move(rects);
   }
 
   // get shape of default computer

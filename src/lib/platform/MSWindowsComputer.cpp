@@ -425,6 +425,18 @@ bool MSWindowsComputer::getClipboard(ClipboardID, IClipboard *dst) const
   return true;
 }
 
+BOOL CALLBACK MSWindowsComputer::addMonitorRect(HMONITOR, HDC, LPRECT rect, LPARAM data)
+{
+  auto *displays = reinterpret_cast<std::vector<deskflow::DisplayRect> *>(data);
+  displays->push_back({rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top});
+  return TRUE;
+}
+
+std::vector<deskflow::DisplayRect> MSWindowsComputer::getDisplays() const
+{
+  return m_displays;
+}
+
 void MSWindowsComputer::getShape(int32_t &x, int32_t &y, int32_t &w, int32_t &h) const
 {
   assert(m_class != 0);
@@ -1440,6 +1452,10 @@ void MSWindowsComputer::updateComputerShape()
 
   // check for multiple monitors
   m_multimon = (m_w != GetSystemMetrics(SM_CXSCREEN) || m_h != GetSystemMetrics(SM_CYSCREEN));
+
+  // and where each one is, so every monitor's outer edge can lead to the next computer
+  m_displays.clear();
+  EnumDisplayMonitors(nullptr, nullptr, &MSWindowsComputer::addMonitorRect, reinterpret_cast<LPARAM>(&m_displays));
 
   // tell the desks
   m_desks->setShape(m_x, m_y, m_w, m_h, m_xCenter, m_yCenter, m_multimon);

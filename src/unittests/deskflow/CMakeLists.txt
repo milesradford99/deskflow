@@ -54,6 +54,14 @@ create_test(
 )
 
 create_test(
+  NAME DisplayLayoutTests
+  DEPENDS app
+  LIBS arch base ${extra_libs}
+  SOURCE DisplayLayoutTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/deskflow"
+)
+
+create_test(
   NAME KeyDisplayTests
   DEPENDS app
   LIBS arch base ${extra_libs}

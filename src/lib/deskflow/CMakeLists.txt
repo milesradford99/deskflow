@@ -51,6 +51,8 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   DisplayException.cpp
   DisplayException.h
   DisplayInvalidException.h
+  DisplayLayout.cpp
+  DisplayLayout.h
   FileTransfer.cpp
   FileTransfer.h
   FileTransferIpc.cpp

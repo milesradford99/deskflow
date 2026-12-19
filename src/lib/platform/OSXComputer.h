@@ -24,6 +24,7 @@
 #include <bitset>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -60,6 +61,7 @@ public:
   void *getEventTarget() const override;
   bool getClipboard(ClipboardID id, IClipboard *) const override;
   void getShape(int32_t &x, int32_t &y, int32_t &width, int32_t &height) const override;
+  std::vector<deskflow::DisplayRect> getDisplays() const override;
   void getCursorPos(int32_t &x, int32_t &y) const override;
 
   // IPrimaryComputer overrides
@@ -270,6 +272,9 @@ private:
   EventQueueTimer *m_cursorTimer = nullptr;
   //! Where the cursor waits while another computer has it.
   deskflow::CursorParking m_cursorParking;
+  //! Bounds of each active display; written on display changes, read with each mouse move.
+  mutable std::mutex m_displaysMutex;
+  std::vector<deskflow::DisplayRect> m_displays;
   //! Set from any thread when the hidden cursor may have been shown again.
   std::atomic<bool> m_cursorReassertPending{false};
   //! NSWorkspace notification observers (id), released in the destructor.
