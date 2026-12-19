@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "deskflow/CursorParking.h"
 #include "deskflow/PlatformComputer.h"
 #include "platform/OSXClipboard.h"
 #include "platform/OSXPowerManager.h"
@@ -19,6 +20,7 @@
 #include <mach/mach_interface.h>
 #include <mach/mach_port.h>
 
+#include <atomic>
 #include <bitset>
 #include <map>
 #include <memory>
@@ -131,8 +133,18 @@ private:
   // Added here to allow the carbon cursor hack to be called.
   void showCursor();
   void hideCursor();
-  //! macOS can show a hidden cursor again behind our back; hide it again if so.
+  //! Moves the hidden cursor to a point where macOS will keep it hidden, and holds it there.
+  void parkCursor();
+  //! Hides the cursor again, whether or not the system still counts our hide.
   void reassertHiddenCursor();
+  //! While away: undo whatever showed or freed the cursor since the last check.
+  void guardHiddenCursor();
+  void startCursorGuard();
+  void stopCursorGuard();
+  //! Something (wake, app switch, display change...) may have shown the cursor again.
+  void requestCursorReassert();
+  void addWorkspaceObservers();
+  void removeWorkspaceObservers();
 
   // map deskflow mouse button to mac buttons
   ButtonID mapDeskflowButtonToMac(uint16_t) const;
@@ -253,9 +265,15 @@ private:
   std::vector<MouseButtonEventMapType> MouseButtonEventMap;
 
   bool m_cursorHidden;
-  //! CGDisplayHideCursor calls not yet undone; the system keeps a count, so they must balance.
+  //! CGDisplayHideCursor calls not yet undone (0 or 1); the system keeps a count, so they must balance.
   int m_cursorHideCount = 0;
   EventQueueTimer *m_cursorTimer = nullptr;
+  //! Where the cursor waits while another computer has it.
+  deskflow::CursorParking m_cursorParking;
+  //! Set from any thread when the hidden cursor may have been shown again.
+  std::atomic<bool> m_cursorReassertPending{false};
+  //! NSWorkspace notification observers (id), released in the destructor.
+  std::vector<void *> m_workspaceObservers;
 
   // keyboard stuff
   OSXKeyState *m_keyState;

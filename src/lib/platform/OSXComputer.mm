@@ -34,6 +34,7 @@
 #include "platform/OSXScreenSaver.h"
 
 #include <AppKit/NSEvent.h>
+#include <AppKit/NSWorkspace.h>
 #include <AvailabilityMacros.h>
 #include <IOKit/hidsystem/event_status_driver.h>
 #include <dispatch/dispatch.h>
@@ -140,6 +141,9 @@ OSXComputer::OSXComputer(IEventQueue *events, bool isPrimary, bool enableLangSyn
     // install display manager notification handler
     CGDisplayRegisterReconfigurationCallback(displayReconfigurationCallback, this);
 
+    // app switches, Spaces, wake and fast user switching can show a hidden cursor again
+    addWorkspaceObservers();
+
     // install fast user switching event handler
     EventTypeSpec switchEventTypes[2];
     switchEventTypes[0].eventClass = kEventClassSystem;
@@ -170,6 +174,7 @@ OSXComputer::OSXComputer(IEventQueue *events, bool isPrimary, bool enableLangSyn
     }
 
     CGDisplayRemoveReconfigurationCallback(displayReconfigurationCallback, this);
+    removeWorkspaceObservers();
 
     delete m_keyState;
     delete m_screensaver;
@@ -216,6 +221,7 @@ OSXComputer::~OSXComputer()
   RemoveEventHandler(m_switchEventHandlerRef);
 
   CGDisplayRemoveReconfigurationCallback(displayReconfigurationCallback, this);
+  removeWorkspaceObservers();
 
   delete m_keyState;
   delete m_screensaver;
@@ -643,10 +649,10 @@ void OSXComputer::fakeMouseWheel(ScrollDelta delta) const
 }
 
 namespace {
-// While off this computer, check this often that the cursor is still hidden.
-constexpr double kCursorCheckInterval = 0.25;
-// Upper bound on re-hides, in case the system keeps reporting a visible cursor.
-constexpr int kMaxCursorHideCount = 8;
+// While off this computer, check this often that the cursor is still parked and hidden. The
+// server checks more often: its cursor is the one the user's hand is on.
+constexpr double kPrimaryCursorCheckInterval = 0.1;
+constexpr double kSecondaryCursorCheckInterval = 0.5;
 
 void setsCursorInBackground()
 {
@@ -654,29 +660,51 @@ void setsCursorInBackground()
   CGSSetConnectionProperty(_CGSDefaultConnection(), _CGSDefaultConnection(), propertyString, kCFBooleanTrue);
   CFRelease(propertyString);
 }
+
+deskflow::CursorParking::Point liveCursorPosition()
+{
+  CGEventRef event = CGEventCreate(nullptr);
+  const CGPoint pos = CGEventGetLocation(event);
+  CFRelease(event);
+  return {static_cast<int32_t>(pos.x), static_cast<int32_t>(pos.y)};
+}
 } // namespace
+
+//
+// Cursor ownership
+//
+// Only the computer in control may show a cursor. Leaving hides the cursor here, parks it in
+// the middle of the main display and, on the server, decouples it from the mouse. That alone
+// is not enough on macOS:
+// - it won't hide a cursor that sits over the Dock or the menu bar, which is just where an
+//   edge crossing leaves it, hence the parking;
+// - app switches, Mission Control, Spaces, the full screen menu bar, display changes, sleep
+//   and fast user switching can show the cursor again, or couple it to the mouse again so it
+//   follows the hand while another computer is in control;
+// - CGCursorIsVisible() only reports our own hide count: it says "hidden" while the cursor is
+//   on screen, so it cannot be used to notice any of this.
+// So while away a guard keeps the cursor parked (a cursor that moved was let go: park it,
+// decouple it and hide it again) and hides it again after each event known to show it.
+//
 
 void OSXComputer::showCursor()
 {
   LOG_DEBUG("showing cursor");
 
-  if (m_cursorTimer != nullptr) {
-    m_events->removeHandler(EventTypes::Timer, m_cursorTimer);
-    m_events->deleteTimer(m_cursorTimer);
-    m_cursorTimer = nullptr;
-  }
+  stopCursorGuard();
+  m_cursorParking.unpark();
+  m_cursorReassertPending = false;
 
   setsCursorInBackground();
 
   // Hide and show are counted by the system: undo exactly the hides we did. An extra
-  // hide (e.g. leaving twice) used to leave the cursor stuck, and an extra show let a
-  // later hide do nothing, so the cursor stayed visible on two computers at once.
+  // hide used to leave the cursor stuck, and an extra show let a later hide do nothing.
   if (m_cursorHideCount == 0 && !isCursorVisible()) {
     // hidden by something else; one show is what this always did
     m_cursorHideCount = 1;
   }
   while (m_cursorHideCount > 0) {
-    if (const CGError error = CGDisplayShowCursor(m_displayID); error != kCGErrorSuccess) {
+    if (const CGError error = CGDisplayShowCursor(kCGDirectMainDisplay); error != kCGErrorSuccess) {
       LOG_ERR("failed to show cursor, error=%d", error);
     }
     --m_cursorHideCount;
@@ -697,7 +725,7 @@ void OSXComputer::hideCursor()
   setsCursorInBackground();
 
   if (m_cursorHideCount == 0) {
-    if (const CGError error = CGDisplayHideCursor(m_displayID); error != kCGErrorSuccess) {
+    if (const CGError error = CGDisplayHideCursor(kCGDirectMainDisplay); error != kCGErrorSuccess) {
       LOG_ERR("failed to hide cursor, error=%d", error);
     } else {
       ++m_cursorHideCount;
@@ -708,24 +736,120 @@ void OSXComputer::hideCursor()
   CGAssociateMouseAndMouseCursorPosition(true);
 
   m_cursorHidden = true;
+  startCursorGuard();
+}
 
-  // macOS shows the cursor again on some occasions (another app setting the cursor,
-  // display changes, Mission Control...), so keep checking while we are away.
-  if (m_cursorTimer == nullptr) {
-    m_cursorTimer = m_events->newTimer(kCursorCheckInterval, nullptr);
-    m_events->addHandler(EventTypes::Timer, m_cursorTimer, [this](const auto &) { reassertHiddenCursor(); });
+void OSXComputer::parkCursor()
+{
+  const deskflow::CursorParking::Point from = liveCursorPosition();
+  const deskflow::CursorParking::Point parking{m_xCenter, m_yCenter};
+  LOG_DEBUG("parking cursor at %d,%d (was at %d,%d)", parking.x, parking.y, from.x, from.y);
+
+  m_cursorParking.park(from, parking);
+  CGWarpMouseCursorPosition(CGPointMake(parking.x, parking.y));
+  m_xCursor = parking.x;
+  m_yCursor = parking.y;
+
+  if (m_isPrimary) {
+    // capture the mouse: freeze the cursor so no local app sees motion while on a client
+    // (onMouseMove reads raw deltas instead). re-coupled in showCursor().
+    CGAssociateMouseAndMouseCursorPosition(false);
   }
 }
 
 void OSXComputer::reassertHiddenCursor()
 {
-  if (!m_cursorHidden || m_cursorHideCount >= kMaxCursorHideCount || !isCursorVisible())
+  LOG_DEBUG("hiding cursor again");
+  setsCursorInBackground();
+
+  if (m_cursorHideCount == 0) {
+    if (CGDisplayHideCursor(kCGDirectMainDisplay) == kCGErrorSuccess)
+      ++m_cursorHideCount;
+    return;
+  }
+
+  // A balanced pair: hides again if the system dropped our hide or something else showed
+  // the cursor, and leaves the count where it was if not, so the next show still balances.
+  CGDisplayShowCursor(kCGDirectMainDisplay);
+  CGDisplayHideCursor(kCGDirectMainDisplay);
+}
+
+void OSXComputer::guardHiddenCursor()
+{
+  if (!m_cursorHidden)
     return;
 
-  LOG_DEBUG("cursor became visible while away, hiding it again");
-  setsCursorInBackground();
-  if (CGDisplayHideCursor(m_displayID) == kCGErrorSuccess)
-    ++m_cursorHideCount;
+  bool reassert = m_cursorReassertPending.exchange(false);
+
+  if (m_cursorParking.isParked()) {
+    if (reassert && m_isPrimary) {
+      // the display layout may have changed under the parked cursor
+      parkCursor();
+    } else if (m_isPrimary && m_cursorParking.hasDrifted(liveCursorPosition())) {
+      // the server's cursor moves with the mouse again: something coupled it back
+      LOG_DEBUG("cursor got loose while on another computer");
+      parkCursor();
+      reassert = true;
+    }
+  }
+
+  if (reassert)
+    reassertHiddenCursor();
+}
+
+void OSXComputer::startCursorGuard()
+{
+  if (m_cursorTimer != nullptr)
+    return;
+  m_cursorTimer =
+      m_events->newTimer(m_isPrimary ? kPrimaryCursorCheckInterval : kSecondaryCursorCheckInterval, nullptr);
+  m_events->addHandler(EventTypes::Timer, m_cursorTimer, [this](const auto &) { guardHiddenCursor(); });
+}
+
+void OSXComputer::stopCursorGuard()
+{
+  if (m_cursorTimer == nullptr)
+    return;
+  m_events->removeHandler(EventTypes::Timer, m_cursorTimer);
+  m_events->deleteTimer(m_cursorTimer);
+  m_cursorTimer = nullptr;
+}
+
+void OSXComputer::requestCursorReassert()
+{
+  // any thread; the guard does the work on the event queue's thread
+  m_cursorReassertPending = true;
+}
+
+void OSXComputer::addWorkspaceObservers()
+{
+  @autoreleasepool {
+    NSNotificationCenter *center = [[NSWorkspace sharedWorkspace] notificationCenter];
+    for (NSNotificationName name :
+         {NSWorkspaceDidActivateApplicationNotification, NSWorkspaceActiveSpaceDidChangeNotification,
+          NSWorkspaceScreensDidWakeNotification, NSWorkspaceDidWakeNotification,
+          NSWorkspaceSessionDidBecomeActiveNotification}) {
+      id observer = [center addObserverForName:name
+                                        object:nil
+                                         queue:nil
+                                    usingBlock:^(NSNotification *) {
+                                      requestCursorReassert();
+                                    }];
+      m_workspaceObservers.push_back([observer retain]);
+    }
+  }
+}
+
+void OSXComputer::removeWorkspaceObservers()
+{
+  @autoreleasepool {
+    NSNotificationCenter *center = [[NSWorkspace sharedWorkspace] notificationCenter];
+    for (void *observer : m_workspaceObservers) {
+      [center removeObserver:(id)observer];
+      [(id)observer release];
+    }
+    m_workspaceObservers.clear();
+  }
 }
 
 void OSXComputer::enable()
@@ -830,6 +954,18 @@ void OSXComputer::disable()
 
 void OSXComputer::enter()
 {
+  if (m_isPrimary && m_eventTapRunLoop && CFRunLoopGetCurrent() != m_eventTapRunLoop) {
+    // warpCursor() runs on the event tap thread: let the warp to where the cursor comes
+    // back land first, or the cursor flashes at its parking point before jumping there
+    auto done = dispatch_semaphore_create(0);
+    CFRunLoopPerformBlock(m_eventTapRunLoop, kCFRunLoopDefaultMode, ^{
+      dispatch_semaphore_signal(done);
+    });
+    CFRunLoopWakeUp(m_eventTapRunLoop);
+    dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC));
+    dispatch_release(done);
+  }
+
   m_isOnComputer = true;
   showCursor();
 
@@ -859,19 +995,18 @@ bool OSXComputer::canLeave()
 
 void OSXComputer::leave()
 {
+  // now off computer; first, so motion from here on is read as deltas for the client
+  m_isOnComputer = false;
+
   hideCursor();
 
   if (m_isPrimary) {
     avoidHesitatingCursor();
-
-    // capture the mouse: freeze the cursor so no local app sees motion while on
-    // a client (onMouseMove reads raw deltas instead). must follow hideCursor(),
-    // which re-associates. re-coupled in enter()/disable().
-    CGAssociateMouseAndMouseCursorPosition(false);
   }
 
-  // now off computer
-  m_isOnComputer = false;
+  // out of the Dock and menu bar, where macOS won't hide it; on the server this also
+  // captures the mouse. must follow hideCursor(), which re-associates.
+  parkCursor();
 }
 
 bool OSXComputer::setClipboard(ClipboardID, const IClipboard *src)
@@ -1056,6 +1191,11 @@ bool OSXComputer::onMouseMove(CGEventRef event)
     int32_t dx = (int32_t)CGEventGetIntegerValueField(event, kCGMouseEventDeltaX);
     int32_t dy = (int32_t)CGEventGetIntegerValueField(event, kCGMouseEventDeltaY);
 
+    // parking the cursor may show up as one jump in the next delta
+    if (m_cursorParking.correctWarpDelta(dx, dy)) {
+      LOG_VERBOSE("removed the parking warp from the mouse delta");
+    }
+
     LOG_VERBOSE("mouse delta %+d,%+d", dx, dy);
 
     if (dx != 0 || dy != 0) {
@@ -1111,6 +1251,8 @@ void OSXComputer::displayReconfigurationCallback(
   LOG_VERBOSE("event: display was reconfigured: %x %x %x", flags, mask, flags & mask);
 
   if (flags & mask) { /* Something actually did change */
+    // display changes can show a hidden cursor again
+    computer->requestCursorReassert();
     LOG_VERBOSE("event: computer changed shape; refreshing dimensions");
     if (!computer->updateComputerShape(displayID, flags)) {
       LOG_ERR("failed to update computer shape during display reconfiguration");
@@ -1526,6 +1668,7 @@ void OSXComputer::handlePowerChangeRequest(natural_t messageType, void *messageA
 
   case kIOMessageSystemHasPoweredOn:
     LOG_DEBUG("system wakeup");
+    requestCursorReassert();
     m_events->addEvent(Event(EventTypes::ComputerResume, getEventTarget()));
     break;
 

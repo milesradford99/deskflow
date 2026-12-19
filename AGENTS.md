@@ -111,6 +111,16 @@ only applies to a new process, so the page offers a relaunch (`open -n` after th
 `DESKFLOW_FAKE_PERMISSIONS="accessibility=stale,input=denied,screen=restart"` fakes states on
 Linux for `screenshot.sh`.
 
+**macOS cursor ownership** (`OSXComputer`, `deskflow/CursorParking`): only the computer in
+control shows a cursor. `leave()` hides it, parks it in the middle of the main display (macOS
+won't hide a cursor over the Dock or menu bar) and, on the server, decouples it from the mouse.
+While away a guard timer (0.1 s server, 0.5 s client) parks and hides it again if the server's
+cursor moved (something re-coupled it), and after app switches, Spaces, wake, fast user
+switching and display changes (NSWorkspace / CG callbacks set a flag). Re-hiding is a balanced
+`CGDisplayShowCursor`+`CGDisplayHideCursor` pair so the hide count stays at one.
+`CGCursorIsVisible()` only reports our own hide count and says "hidden" while the cursor is on
+screen: never use it to detect a visible cursor (the first fix attempt did, and never fired).
+
 **macOS pasteboard ownership**: `OSXClipboard::synchronize()` reports a change only when
 another app owns the pasteboard. Treating our own writes as a local copy cancels copied
 files that are still being fetched, leaving only their names to paste.
