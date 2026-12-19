@@ -5,6 +5,7 @@
  */
 
 #import "OSXHelpers.h"
+#include <QGuiApplication>
 #include <QWidget>
 
 #import <Carbon/Carbon.h>
@@ -116,7 +117,8 @@ void forceAppActive()
 
 void macOSOrderFrontWithoutActivating(QWidget *window)
 {
-  if (!window)
+  // winId() is only an NSView on the Cocoa platform; under "offscreen" (unit tests) it isn't
+  if (!window || QGuiApplication::platformName() != QLatin1String("cocoa"))
     return;
   auto *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
   if (NSWindow *nsWindow = view.window)
