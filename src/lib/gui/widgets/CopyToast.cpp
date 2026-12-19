@@ -81,11 +81,6 @@ void CopyToast::present(const Content &content, int lifetimeMs)
 {
   const bool wasShowing = isShowing();
   m_content = content;
-  const auto t = now();
-  // replacing a hint on screen doesn't fade in again, it just changes
-  if (!wasShowing)
-    m_shownAt = t;
-  m_expiresAt = t + lifetimeMs;
 
   layoutForScreen();
   if (!isVisible()) {
@@ -95,6 +90,13 @@ void CopyToast::present(const Content &content, int lifetimeMs)
     macOSOrderFrontWithoutActivating(this);
 #endif
   }
+
+  // count from when it is on screen: the first layout and show can take a while (fonts)
+  const auto t = now();
+  // replacing a hint on screen doesn't fade in again, it just changes
+  if (!wasShowing)
+    m_shownAt = t;
+  m_expiresAt = t + lifetimeMs;
   if (!m_timer->isActive())
     m_timer->start();
   update();
