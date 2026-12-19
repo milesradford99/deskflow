@@ -39,8 +39,7 @@ ScreenshotTool::ScreenshotTool(QWidget *dialogParent, QObject *parent)
     : QObject(parent),
       m_dialogParent(dialogParent),
       m_hotkey(new GlobalHotkey(this)),
-      m_action(new QAction(tr("Take Screenshot"), this)),
-      m_thumbnail(new ScreenshotThumbnail())
+      m_action(new QAction(tr("Take Screenshot"), this))
 {
   m_action->setMenuRole(QAction::NoRole);
   connect(m_action, &QAction::triggered, this, [this] {
@@ -48,9 +47,23 @@ ScreenshotTool::ScreenshotTool(QWidget *dialogParent, QObject *parent)
     QTimer::singleShot(250, this, &ScreenshotTool::capture);
   });
   connect(m_hotkey, &GlobalHotkey::activated, this, &ScreenshotTool::capture);
+  renewThumbnail();
+  reloadSettings();
+}
+
+void ScreenshotTool::renewThumbnail()
+{
+  // A window that was hidden comes back on macOS with the picture it last showed, and
+  // keeps it until the system tells Qt the window is visible again, which can take a
+  // while for an app in the background: the previous screenshot showed instead of the
+  // new one. A new window has nothing old to show.
+  if (m_thumbnail) {
+    m_thumbnail->hideNow();
+    m_thumbnail->deleteLater();
+  }
+  m_thumbnail = new ScreenshotThumbnail();
   connect(m_thumbnail, &ScreenshotThumbnail::editRequested, this, &ScreenshotTool::edit);
   connect(m_thumbnail, &ScreenshotThumbnail::saveRequested, this, [](const QImage &image) { saveToFolder(image); });
-  reloadSettings();
 }
 
 ScreenshotTool::~ScreenshotTool()
@@ -188,6 +201,7 @@ void ScreenshotTool::captured(const QImage &image)
     saveToFolder(image);
   if (Settings::value(Settings::Screenshot::ShowThumbnail).toBool()) {
     auto *screen = QGuiApplication::screenAt(QCursor::pos());
+    renewThumbnail();
     m_thumbnail->present(image, screen, Settings::value(Settings::Screenshot::ThumbnailSeconds).toInt());
   }
 }

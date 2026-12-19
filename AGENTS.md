@@ -121,6 +121,16 @@ switching and display changes (NSWorkspace / CG callbacks set a flag). Re-hiding
 `CGCursorIsVisible()` only reports our own hide count and says "hidden" while the cursor is on
 screen: never use it to detect a visible cursor (the first fix attempt did, and never fired).
 
+**Displays and edges** (`deskflow/DisplayLayout`, `IPlatformComputer::getDisplays()`): a
+computer's shape is the box around its displays, but `Server::onMouseMovePrimary` maps a
+cursor near the end of its row/column of displays to the box edge (`toBoxEdges`), so a
+narrower stacked monitor can cross too, and `switchComputer` clamps a return point onto a
+display. macOS and Windows report displays; X11/libei return none (box behaviour).
+
+**Screenshot thumbnail**: a new `ScreenshotThumbnail` window per screenshot. A re-shown
+hidden window on macOS keeps its old picture until Qt gets an expose, which can lag for a
+background app, so reusing one showed the previous screenshot.
+
 **macOS pasteboard ownership**: `OSXClipboard::synchronize()` reports a change only when
 another app owns the pasteboard. Treating our own writes as a local copy cancels copied
 files that are still being fetched, leaving only their names to paste.

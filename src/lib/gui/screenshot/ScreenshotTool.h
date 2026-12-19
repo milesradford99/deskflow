@@ -70,13 +70,15 @@ Q_SIGNALS:
 private:
   void applyShortcut();
   void captured(const QImage &image);
+  //! Replaces the thumbnail window with a new one.
+  void renewThumbnail();
   void captureWithSelector();
   void copyToClipboard(const QImage &image);
 
   QWidget *m_dialogParent;
   clipboard::GlobalHotkey *m_hotkey;
   QAction *m_action;
-  ScreenshotThumbnail *m_thumbnail;
+  ScreenshotThumbnail *m_thumbnail = nullptr;
   QProcess *m_process = nullptr;
   bool m_busy = false;
   QList<QPointer<ScreenshotEditor>> m_editors;
