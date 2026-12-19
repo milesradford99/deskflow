@@ -115,13 +115,19 @@ void forceAppActive()
   [[NSApplication sharedApplication] setActivationPolicy:NSApplicationActivationPolicyRegular];
 }
 
-void macOSOrderFrontWithoutActivating(QWidget *window)
+//! The NSWindow of a top level widget, nil when there is none.
+static NSWindow *nsWindowOf(QWidget *window)
 {
   // winId() is only an NSView on the Cocoa platform; under "offscreen" (unit tests) it isn't
   if (!window || QGuiApplication::platformName() != QLatin1String("cocoa"))
-    return;
+    return nil;
   auto *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
-  if (NSWindow *nsWindow = view.window)
+  return view.window;
+}
+
+void macOSOrderFrontWithoutActivating(QWidget *window)
+{
+  if (NSWindow *nsWindow = nsWindowOf(window))
     [nsWindow orderFrontRegardless];
 }
 
@@ -279,10 +285,7 @@ bool macSecureInputEnabled()
 
 void macMakeFloatingOverlay(QWidget *window)
 {
-  if (!window)
-    return;
-  auto *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
-  NSWindow *nsWindow = view.window;
+  NSWindow *nsWindow = nsWindowOf(window);
   if (nsWindow == nil)
     return;
   nsWindow.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
