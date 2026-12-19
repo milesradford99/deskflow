@@ -55,7 +55,8 @@ class RemoteViewManager;
 
 namespace deskflow::gui::clipboard {
 class ClipboardHistory;
-}
+class CopyFeedback;
+} // namespace deskflow::gui::clipboard
 
 namespace deskflow::gui::ipc {
 class DaemonIpcClient;
@@ -197,6 +198,7 @@ private:
   void serverClientsChanged(const QStringList &clients);
   void setupActivityOverlay();
   void applyActivityOverlaySettings();
+  void applyCopyHintSettings();
   void handleCursorArrival(const QString &type, const QStringList &fields);
 
   /**
@@ -262,6 +264,7 @@ private:
   QUrl m_helpPath;
 
   deskflow::gui::clipboard::ClipboardHistory *m_clipboardHistory = nullptr;
+  deskflow::gui::clipboard::CopyFeedback *m_copyFeedback = nullptr;
   deskflow::gui::screenshot::ScreenshotTool *m_screenshotTool = nullptr;
   deskflow::gui::remote::RemoteViewManager *m_remoteViews = nullptr;
 

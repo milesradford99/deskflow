@@ -71,6 +71,8 @@ add_library(${target} STATIC
   clipboard/ClipboardHistoryPopup.h
   clipboard/ClipboardMonitor.cpp
   clipboard/ClipboardMonitor.h
+  clipboard/CopyFeedback.cpp
+  clipboard/CopyFeedback.h
   clipboard/GlobalHotkey.cpp
   clipboard/GlobalHotkey.h
   clipboard/ShortcutDialog.cpp
@@ -152,6 +154,8 @@ add_library(${target} STATIC
   validators/IpAddressValidator.h
   widgets/ActivityOverlay.cpp
   widgets/ActivityOverlay.h
+  widgets/CopyToast.cpp
+  widgets/CopyToast.h
   widgets/CursorLocator.cpp
   widgets/CursorLocator.h
   widgets/ComputerSetupView.cpp
@@ -190,5 +194,5 @@ target_link_libraries(${target}
 )
 
 if(APPLE)
-  target_link_libraries(${target} PRIVATE "-framework Security" "-framework ApplicationServices" "-framework CoreGraphics")
+  target_link_libraries(${target} PRIVATE "-framework Security" "-framework ApplicationServices" "-framework CoreGraphics" "-framework Carbon")
 endif()

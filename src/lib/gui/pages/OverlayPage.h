@@ -10,7 +10,7 @@
 
 namespace deskflow::gui::pages {
 
-//! On-screen hints: key presses, Deskflow events and the cursor highlight, each with a preview.
+//! On-screen hints: key presses, Deskflow events, the cursor highlight and copies, each with a preview.
 class OverlayPage : public RebuildablePage
 {
   Q_OBJECT
@@ -21,6 +21,7 @@ Q_SIGNALS:
   void previewKeys();
   void previewActivity();
   void previewCursor();
+  void previewCopy();
 
 protected:
   void build(mac::Page *page) override;

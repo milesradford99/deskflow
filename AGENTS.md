@@ -182,3 +182,15 @@ into enter/key/mouse calls on that client's proxy with its own sequence number, 
 client's `InputArbiter` treats it like any other server, and `CDNY` shows "controlled".
 Clients opt out with `remoteView/allowViewing`. Clipboards follow the viewer like the cursor: the viewer's enter reads our own clipboard first (normally read only when the cursor leaves) and sends it, a copy here while the viewer drives is pushed at once, and the client sends its clipboard back on the viewer's leave (focus out). A press that takes over is held until the queued clipboard chunks have gone out (`RemoteView::holding`), so a paste typed first works. The IPC frame lines are big: don't log
 them.
+
+**Copy hint** (`gui/clipboard/CopyFeedback`, `widgets/CopyToast`): a pill at the bottom
+centre of the screen after every clipboard change, with a preview. `ClipboardMonitor`
+emits `copied()` for every change while notifying is on (even with the history off, paused
+or skipping secrets) and `copySourceResolved()` when a core log line names the computer it
+came from up to 1 s later. On macOS `macMonitorCopyShortcuts` (NSEvent global + local
+monitors, needs Accessibility) reports Cmd+C/X; `CopyFeedback` then polls the pasteboard
+every 50 ms and shows a failure with a reason (secure input, nothing changed in the named
+app) if nothing changed within 1 s; a change up to 4 s later replaces it. A context-menu
+copy can't be checked. Unchanged content from another computer is never shown (Deskflow
+re-syncs it), and another computer's clipboard landing within 2 s of a local copy shows a
+"replaced" warning. Settings `gui/copyHint`, `gui/copyHintFailures` on the Screen Hints page.

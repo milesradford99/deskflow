@@ -133,6 +133,10 @@ public:
     inline static const auto OverlayShowActivity = QStringLiteral("gui/overlayShowActivity");
     //! Ripple around the cursor when it arrives on this computer.
     inline static const auto CursorHighlight = QStringLiteral("gui/cursorHighlight");
+    //! Hint at the bottom of the screen saying what was just copied.
+    inline static const auto CopyHint = QStringLiteral("gui/copyHint");
+    //! Also say when a copy shortcut didn't change the clipboard (macOS).
+    inline static const auto CopyHintFailures = QStringLiteral("gui/copyHintFailures");
   };
   struct Log
   {
@@ -393,6 +397,8 @@ private:
     , Gui::OverlayShowKeys
     , Gui::OverlayShowActivity
     , Gui::CursorHighlight
+    , Gui::CopyHint
+    , Gui::CopyHintFailures
     , Security::Certificate
     , Security::CheckPeers
     , Security::KeySize
@@ -457,6 +463,8 @@ private:
     , Screenshot::ShowThumbnail
     , RemoteView::AllowViewing
     , Gui::CursorHighlight
+    , Gui::CopyHint
+    , Gui::CopyHintFailures
     , Core::UseHooks
     , Gui::CloseToTray
     , Gui::CloseReminder
