@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "deskflow/DisplayLayout.h"
 #include "server/BaseClientProxy.h"
 
 namespace deskflow {
@@ -82,6 +83,13 @@ public:
   the computer that cause the cursor to jump to another computer.
   */
   int32_t getJumpZoneSize() const;
+
+  //! Get the displays
+  /*!
+  With displays of different sizes, where they end is where the cursor can leave by,
+  not just the edge of the box around them.
+  */
+  deskflow::DisplayLayout getDisplayLayout() const;
 
   //! Get cursor center position
   /*!

@@ -71,6 +71,8 @@ add_library(${target} STATIC
   clipboard/ClipboardHistoryPopup.h
   clipboard/ClipboardMonitor.cpp
   clipboard/ClipboardMonitor.h
+  clipboard/CopyFeedback.cpp
+  clipboard/CopyFeedback.h
   clipboard/GlobalHotkey.cpp
   clipboard/GlobalHotkey.h
   clipboard/ShortcutDialog.cpp
@@ -152,6 +154,8 @@ add_library(${target} STATIC
   validators/IpAddressValidator.h
   widgets/ActivityOverlay.cpp
   widgets/ActivityOverlay.h
+  widgets/CopyToast.cpp
+  widgets/CopyToast.h
   widgets/CursorLocator.cpp
   widgets/CursorLocator.h
   widgets/ComputerSetupView.cpp
@@ -189,6 +193,18 @@ target_link_libraries(${target}
     Qt6::Widgets
 )
 
+# Wayland leaves global shortcuts and screenshots to the desktop portal
+if(UNIX AND NOT APPLE)
+  target_sources(${target} PRIVATE
+    PortalRequest.cpp
+    PortalRequest.h
+    clipboard/PortalShortcuts.cpp
+    clipboard/PortalShortcuts.h
+  )
+  target_link_libraries(${target} PRIVATE Qt6::DBus)
+  target_compile_definitions(${target} PRIVATE DESKFLOW_PORTAL=1)
+endif()
+
 if(APPLE)
-  target_link_libraries(${target} PRIVATE "-framework Security" "-framework ApplicationServices" "-framework CoreGraphics")
+  target_link_libraries(${target} PRIVATE "-framework Security" "-framework ApplicationServices" "-framework CoreGraphics" "-framework Carbon")
 endif()

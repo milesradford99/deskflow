@@ -1934,6 +1934,10 @@ Enabling this setting will disable the server config GUI.</source>
 <context>
     <name>deskflow::gui::clipboard::ClipboardHistory</name>
     <message>
+        <source>Open clipboard history</source>
+        <translation>打开剪贴板历史</translation>
+    </message>
+    <message>
         <source>Clipboard History</source>
         <translation>剪贴板历史</translation>
     </message>
@@ -2221,6 +2225,97 @@ Copy something on any of your computers and it will show up here.</source>
     </message>
 </context>
 <context>
+    <name>deskflow::gui::clipboard::CopyFeedback</name>
+    <message>
+        <source>Hello from Deskflow! Copy anything to see it here.</source>
+        <translation>Deskflow 向你问好！复制任意内容，就会在这里显示。</translation>
+    </message>
+    <message>
+        <source>from %1</source>
+        <translation>来自 %1</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <translation>已剪切</translation>
+    </message>
+    <message>
+        <source>Copied</source>
+        <translation>已复制</translation>
+    </message>
+    <message>
+        <source>Marked as a password or secret, so it is not shown</source>
+        <translation>内容被标记为密码或机密，不显示预览</translation>
+    </message>
+    <message>
+        <source>Content that can&apos;t be previewed</source>
+        <translation>这种内容无法预览</translation>
+    </message>
+    <message>
+        <source>Link</source>
+        <translation>链接</translation>
+    </message>
+    <message>
+        <source>Color</source>
+        <translation>颜色</translation>
+    </message>
+    <message>
+        <source>Image %1 × %2</source>
+        <translation>图片 %1 × %2</translation>
+    </message>
+    <message>
+        <source>Image</source>
+        <translation>图片</translation>
+    </message>
+    <message>
+        <source>1 file</source>
+        <translation>1 个文件</translation>
+    </message>
+    <message>
+        <source>%1 files</source>
+        <translation>%1 个文件</translation>
+    </message>
+    <message>
+        <source>1 character</source>
+        <translation>1 个字</translation>
+    </message>
+    <message>
+        <source>%1 characters</source>
+        <translation>%1 个字</translation>
+    </message>
+    <message>
+        <source>same as before</source>
+        <translation>与上次相同</translation>
+    </message>
+    <message>
+        <source>Cut didn&apos;t work</source>
+        <translation>剪切没有成功</translation>
+    </message>
+    <message>
+        <source>Copy didn&apos;t work</source>
+        <translation>复制没有成功</translation>
+    </message>
+    <message>
+        <source>this app</source>
+        <translation>当前应用</translation>
+    </message>
+    <message>
+        <source>Secure input is on (a password field or Secure Keyboard Entry); %1 may block copying</source>
+        <translation>安全输入已开启（密码框或终端的“安全键盘输入”），%1 可能禁止了复制</translation>
+    </message>
+    <message>
+        <source>The clipboard didn&apos;t change in %1: nothing was selected, or it can&apos;t be copied there</source>
+        <translation>在 %1 中按了复制，但剪贴板没有变化：可能没有选中内容，或者这里不允许复制</translation>
+    </message>
+    <message>
+        <source>Your copy was replaced</source>
+        <translation>刚复制的内容被覆盖了</translation>
+    </message>
+    <message>
+        <source>%1 shared its clipboard right after, so that is what will paste now</source>
+        <translation>%1 紧接着同步了它的剪贴板，现在粘贴出来的是那边的内容</translation>
+    </message>
+</context>
+<context>
     <name>deskflow::gui::pages::ClipboardPage</name>
     <message>
         <source>Clipboard History</source>
@@ -2370,6 +2465,26 @@ Copy something on any of your computers and it will show up here.</source>
     <message>
         <source>A short ripple around the cursor when it comes to this computer, so it is easy to find.</source>
         <translation>光标移到这台电脑时，会有一圈光环收拢到光标上，方便你一眼找到。</translation>
+    </message>
+    <message>
+        <source>Copying</source>
+        <translation>复制</translation>
+    </message>
+    <message>
+        <source>What you copied</source>
+        <translation>复制了什么</translation>
+    </message>
+    <message>
+        <source>A short hint at the bottom of the screen after every copy, from a shortcut, a menu or another computer, with a preview of the text, image or files.</source>
+        <translation>每次复制后在屏幕底部短暂提示，无论来自快捷键、右键菜单还是另一台电脑，并预览文字、图片或文件。</translation>
+    </message>
+    <message>
+        <source>When a copy doesn&apos;t work</source>
+        <translation>复制失败时提示原因</translation>
+    </message>
+    <message>
+        <source>Says why when ⌘C or ⌘X leaves the clipboard unchanged. Copying from a context menu can&apos;t be checked: no hint means it didn&apos;t work. Needs Accessibility access.</source>
+        <translation>按 ⌘C 或 ⌘X 后剪贴板没有变化时，说明可能的原因。右键菜单复制无法检测：没有出现提示就说明没复制成功。需要辅助功能权限。</translation>
     </message>
 </context>
 <context>
@@ -3093,6 +3208,30 @@ Copy something on any of your computers and it will show up here.</source>
         <translation>请在 %1 上允许 Deskflow 录制屏幕（Mac 上为「系统设置 &gt; 隐私与安全性 &gt; 录屏与系统录音」），然后在那台电脑上重新启动 Deskflow。</translation>
     </message>
     <message>
+        <source>Screen sharing declined</source>
+        <translation>屏幕共享被拒绝</translation>
+    </message>
+    <message>
+        <source>%1 isn&apos;t sharing its screen</source>
+        <translation>%1 没有共享屏幕</translation>
+    </message>
+    <message>
+        <source>Sharing was declined or stopped on %1. Close this window and open it again to ask again.</source>
+        <translation>共享在 %1 上被拒绝或停止了。关闭此窗口再重新打开，会再次请求授权。</translation>
+    </message>
+    <message>
+        <source>Waiting for permission</source>
+        <translation>等待授权</translation>
+    </message>
+    <message>
+        <source>Allow screen sharing on %1</source>
+        <translation>请在 %1 上允许共享屏幕</translation>
+    </message>
+    <message>
+        <source>A dialog has opened on %1: choose the display and click Share. It only asks the first time.</source>
+        <translation>%1 上弹出了一个对话框：选择显示器，然后点击“共享”。只有第一次会询问。</translation>
+    </message>
+    <message>
         <source>Viewing turned off</source>
         <translation>已关闭远程查看</translation>
     </message>
@@ -3117,8 +3256,12 @@ Copy something on any of your computers and it will show up here.</source>
         <translation>请把 %1 上的 Deskflow 更新到与这台电脑相同的版本。</translation>
     </message>
     <message>
+        <source>Remote viewing works on macOS, Windows and Linux. On Linux with Wayland, Deskflow has to be built with PipeWire.</source>
+        <translation>远程查看支持 macOS、Windows 和 Linux。在使用 Wayland 的 Linux 上，Deskflow 需要在编译时启用 PipeWire。</translation>
+    </message>
+    <message>
         <source>Remote viewing works on macOS, Windows and Linux with X11; Wayland isn&apos;t supported yet.</source>
-        <translation>远程查看支持 macOS、Windows 和使用 X11 的 Linux，暂不支持 Wayland。</translation>
+        <translation type="vanished">远程查看支持 macOS、Windows 和使用 X11 的 Linux，暂不支持 Wayland。</translation>
     </message>
     <message>
         <source>Capture failed</source>
@@ -3332,6 +3475,10 @@ Copy something on any of your computers and it will show up here.</source>
 </context>
 <context>
     <name>deskflow::gui::screenshot::ScreenshotTool</name>
+    <message>
+        <source>Take a screenshot</source>
+        <translation>截图</translation>
+    </message>
     <message>
         <source>Take Screenshot</source>
         <translation>截屏</translation>

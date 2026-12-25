@@ -33,6 +33,12 @@ class ClipboardHistory : public QObject
 {
   Q_OBJECT
 public:
+  /// The clipboard watcher, shared with the copy hint.
+  ClipboardMonitor *monitor() const
+  {
+    return m_monitor;
+  }
+
   /// Command line flag and IPC message that open the panel in a running instance.
   inline static const auto kShowCommand = QStringLiteral("clipboard-history");
 

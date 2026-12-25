@@ -62,6 +62,17 @@ bool RegionSelector::start()
   return true;
 }
 
+bool RegionSelector::startWith(const QImage &desktop)
+{
+  const auto geometry = QGuiApplication::primaryScreen()->virtualGeometry();
+  if (desktop.isNull() || geometry.isEmpty())
+    return false;
+  QImage scaled = desktop;
+  scaled.setDevicePixelRatio(qMax(1.0, qreal(desktop.width()) / geometry.width()));
+  startWith(scaled, geometry);
+  return true;
+}
+
 void RegionSelector::startWith(const QImage &desktop, const QRect &geometry)
 {
   m_desktop = desktop;

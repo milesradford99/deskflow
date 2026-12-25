@@ -25,6 +25,8 @@ public:
 
   //! Grab every screen and cover them. False when the screens can't be read (e.g. on Wayland).
   bool start();
+  //! Use @p desktop, a picture of all screens, instead of grabbing them (Wayland, see ScreenshotTool).
+  bool startWith(const QImage &desktop);
   //! For previews and tests: use @p desktop as the frozen screens instead of grabbing them.
   void startWith(const QImage &desktop, const QRect &geometry);
   //! For previews: pretend the user dragged out @p selection (widget coordinates).

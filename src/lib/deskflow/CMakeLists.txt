@@ -44,11 +44,15 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   ClipboardChunk.h
   Computer.cpp
   Computer.h
+  CursorParking.cpp
+  CursorParking.h
   DeskflowException.cpp
   DeskflowException.h
   DisplayException.cpp
   DisplayException.h
   DisplayInvalidException.h
+  DisplayLayout.cpp
+  DisplayLayout.h
   FileTransfer.cpp
   FileTransfer.h
   FileTransferIpc.cpp

@@ -5,8 +5,10 @@
  */
 
 #import "OSXHelpers.h"
+#include <QGuiApplication>
 #include <QWidget>
 
+#import <Carbon/Carbon.h>
 #import <Cocoa/Cocoa.h>
 #import <CoreData/CoreData.h>
 #import <Foundation/Foundation.h>
@@ -22,6 +24,9 @@
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
 namespace {
+std::function<void(bool, const QString &)> s_copyShortcutPressed;
+id s_copyGlobalMonitor = nil;
+id s_copyLocalMonitor = nil;
 std::function<bool(bool)> s_shouldQuit;
 IMP s_originalShouldTerminate = nullptr;
 BOOL s_isSystemShuttingDown = NO;
@@ -110,12 +115,19 @@ void forceAppActive()
   [[NSApplication sharedApplication] setActivationPolicy:NSApplicationActivationPolicyRegular];
 }
 
+//! The NSWindow of a top level widget, nil when there is none.
+static NSWindow *nsWindowOf(QWidget *window)
+{
+  // winId() is only an NSView on the Cocoa platform; under "offscreen" (unit tests) it isn't
+  if (!window || QGuiApplication::platformName() != QLatin1String("cocoa"))
+    return nil;
+  auto *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
+  return view.window;
+}
+
 void macOSOrderFrontWithoutActivating(QWidget *window)
 {
-  if (!window)
-    return;
-  auto *view = (__bridge NSView *)reinterpret_cast<void *>(window->winId());
-  if (NSWindow *nsWindow = view.window)
+  if (NSWindow *nsWindow = nsWindowOf(window))
     [nsWindow orderFrontRegardless];
 }
 
@@ -211,4 +223,74 @@ bool macScreenCaptureAllowed()
 void macRequestScreenCaptureAccess()
 {
   CGRequestScreenCaptureAccess();
+}
+
+static void handleCopyShortcutEvent(NSEvent *event)
+{
+  if (!s_copyShortcutPressed || event.type != NSEventTypeKeyDown || event.isARepeat)
+    return;
+
+  // exactly Cmd: Cmd+Shift+C and friends do other things in many apps
+  const NSEventModifierFlags flags = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+  const NSEventModifierFlags relevant =
+      NSEventModifierFlagCommand | NSEventModifierFlagShift | NSEventModifierFlagControl | NSEventModifierFlagOption;
+  if ((flags & relevant) != NSEventModifierFlagCommand)
+    return;
+
+  // the character follows the keyboard layout (Dvorak, AZERTY); the key code is a fallback
+  NSString *chars = event.charactersIgnoringModifiers.lowercaseString;
+  bool copy = false;
+  bool cut = false;
+  if (chars.length > 0) {
+    copy = [chars isEqualToString:@"c"];
+    cut = [chars isEqualToString:@"x"];
+  } else {
+    copy = event.keyCode == kVK_ANSI_C;
+    cut = event.keyCode == kVK_ANSI_X;
+  }
+  if (!copy && !cut)
+    return;
+
+  NSRunningApplication *app = [[NSWorkspace sharedWorkspace] frontmostApplication];
+  const QString name = app.localizedName ? QString::fromNSString(app.localizedName) : QString();
+  s_copyShortcutPressed(cut, name);
+}
+
+void macMonitorCopyShortcuts(std::function<void(bool cut, const QString &appName)> pressed)
+{
+  s_copyShortcutPressed = std::move(pressed);
+  if (s_copyGlobalMonitor == nil) {
+    // other apps' key presses; macOS only delivers them with Accessibility access
+    s_copyGlobalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                                                 handler:^(NSEvent *event) {
+                                                                   handleCopyShortcutEvent(event);
+                                                                 }];
+    [s_copyGlobalMonitor retain]; // kept for the life of the app
+  }
+  if (s_copyLocalMonitor == nil) {
+    // and Deskflow's own windows, which the global monitor never sees
+    s_copyLocalMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                                               handler:^NSEvent *(NSEvent *event) {
+                                                                 handleCopyShortcutEvent(event);
+                                                                 return event;
+                                                               }];
+    [s_copyLocalMonitor retain];
+  }
+}
+
+bool macSecureInputEnabled()
+{
+  return IsSecureEventInputEnabled();
+}
+
+void macMakeFloatingOverlay(QWidget *window)
+{
+  NSWindow *nsWindow = nsWindowOf(window);
+  if (nsWindow == nil)
+    return;
+  nsWindow.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
+                                NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary |
+                                NSWindowCollectionBehaviorIgnoresCycle;
+  nsWindow.level = NSStatusWindowLevel;
+  nsWindow.hidesOnDeactivate = NO;
 }

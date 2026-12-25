@@ -33,7 +33,7 @@ void OverlayPage::build(Page *page)
 
   // a switch with a "Try it" button beside it; the button only makes sense while the switch is on
   const auto addHint =
-      [this, card](const QString &key, const QString &title, const QString &detail, void (OverlayPage::*preview)()) {
+      [this, &card](const QString &key, const QString &title, const QString &detail, void (OverlayPage::*preview)()) {
         auto *controls = new QWidget();
         auto *layout = new QHBoxLayout(controls);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -69,6 +69,30 @@ void OverlayPage::build(Page *page)
       &OverlayPage::previewCursor
   );
   page->addWidget(card);
+
+  page->addSection(tr("Copying"));
+  auto *copyCard = new FormCard();
+  card = copyCard;
+  addHint(
+      Settings::Gui::CopyHint, tr("What you copied"),
+      tr("A short hint at the bottom of the screen after every copy, from a shortcut, a menu or another computer, "
+         "with a preview of the text, image or files."),
+      &OverlayPage::previewCopy
+  );
+#if defined(Q_OS_MACOS)
+  auto *failures = new ToggleSwitch();
+  failures->setChecked(Settings::value(Settings::Gui::CopyHintFailures).toBool());
+  connect(failures, &ToggleSwitch::toggled, this, [](bool on) {
+    Settings::setValue(Settings::Gui::CopyHintFailures, on);
+  });
+  copyCard->addRow(
+      tr("When a copy doesn't work"),
+      tr("Says why when ⌘C or ⌘X leaves the clipboard unchanged. Copying from a context menu can't be "
+         "checked: no hint means it didn't work. Needs Accessibility access."),
+      failures
+  );
+#endif
+  page->addWidget(copyCard);
 }
 
 } // namespace deskflow::gui::pages

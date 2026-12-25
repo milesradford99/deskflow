@@ -55,6 +55,11 @@ int32_t PrimaryClient::getJumpZoneSize() const
   return m_computer->getJumpZoneSize();
 }
 
+deskflow::DisplayLayout PrimaryClient::getDisplayLayout() const
+{
+  return m_computer->getDisplayLayout();
+}
+
 void PrimaryClient::getCursorCenter(int32_t &x, int32_t &y) const
 {
   m_computer->getCursorCenter(x, y);

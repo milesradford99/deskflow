@@ -365,6 +365,11 @@ bool Computer::isLockedToComputer() const
   return false;
 }
 
+deskflow::DisplayLayout Computer::getDisplayLayout() const
+{
+  return deskflow::DisplayLayout(m_computer->getDisplays());
+}
+
 int32_t Computer::getJumpZoneSize() const
 {
   if (!m_isPrimary) {

@@ -75,7 +75,8 @@ scripts/dev/screenshot.sh out.png dark [seed.conf]   # look at the GUI without a
 ## CI
 
 `.github/workflows/continuous-integration.yml` runs on every push to `master` and
-`claude/**`: lint, then macOS arm64, macOS x64, Windows x64 and Debian testing. Each job
+`claude/**`: lint, then macOS arm64, macOS x64, Windows x64, Debian testing and Ubuntu
+26.04 (the owner's Ubuntu; the Debian package needs newer libraries than it has). Each job
 uploads its package (dmg / msi + portable zip / deb) as a workflow artifact; tags `v*`
 publish a release. A full run takes about 15 minutes; pushing again cancels the run in
 progress.
@@ -110,6 +111,34 @@ anything is stale, and `startCore()` waits there until Accessibility arrives. Sc
 only applies to a new process, so the page offers a relaunch (`open -n` after this pid exits).
 `DESKFLOW_FAKE_PERMISSIONS="accessibility=stale,input=denied,screen=restart"` fakes states on
 Linux for `screenshot.sh`.
+
+**macOS cursor ownership** (`OSXComputer`, `deskflow/CursorParking`): only the computer in
+control shows a cursor. `leave()` hides it, parks it in the middle of the main display (macOS
+won't hide a cursor over the Dock or menu bar) and, on the server, decouples it from the mouse.
+While away a guard timer (0.1 s server, 0.5 s client) parks and hides it again if the server's
+cursor moved (something re-coupled it), and after app switches, Spaces, wake, fast user
+switching and display changes (NSWorkspace / CG callbacks set a flag). Re-hiding is a balanced
+`CGDisplayShowCursor`+`CGDisplayHideCursor` pair so the hide count stays at one.
+`CGCursorIsVisible()` only reports our own hide count and says "hidden" while the cursor is on
+screen: never use it to detect a visible cursor (the first fix attempt did, and never fired).
+On a client the guard also watches the parked cursor: if it moved, someone used that Mac's own
+mouse, so the cursor is shown again (the next enter/leave takes over as usual).
+
+**Quitting on macOS**: System Settings' "Quit & Reopen" sends a quit to every process of the
+bundle, the core included. The core's `main()` stops the core thread on `aboutToQuit` and never
+waits more than 5 s for it; the GUI terminates (SIGTERM) and reaps the core in
+`CoreProcess::cleanup()` because no event loop is left to send the IPC stop, stops answering its
+instance socket on `aboutToQuit`, and a new GUI waits up to ~5 s for a dying one to go away.
+
+**Displays and edges** (`deskflow/DisplayLayout`, `IPlatformComputer::getDisplays()`): a
+computer's shape is the box around its displays, but `Server::onMouseMovePrimary` maps a
+cursor near the end of its row/column of displays to the box edge (`toBoxEdges`), so a
+narrower stacked monitor can cross too, and `switchComputer` clamps a return point onto a
+display. macOS and Windows report displays; X11/libei return none (box behaviour).
+
+**Screenshot thumbnail**: a new `ScreenshotThumbnail` window per screenshot. A re-shown
+hidden window on macOS keeps its old picture until Qt gets an expose, which can lag for a
+background app, so reusing one showed the previous screenshot.
 
 **macOS pasteboard ownership**: `OSXClipboard::synchronize()` reports a change only when
 another app owns the pasteboard. Treating our own writes as a local copy cancels copied
@@ -171,7 +200,8 @@ client options are still dialogs (`ServerConfigDialog`, `ClientConfigDialog`).
 **Remote view** (`remoteview/`, protocol 1.11): the server shows a client's screen in a
 window and drives it from there. The server sends `DRVS` (JSON settings: display,
 quality, fps, codecs); the client's `RemoteViewSender` captures (`ScreenCapturer*`:
-ScreenCaptureKit, GDI, X11/XShm; Wayland unsupported), encodes with `StreamEncoder` and
+ScreenCaptureKit, GDI, X11/XShm, and on Wayland the ScreenCast portal with PipeWire when `libpipewire-0.3` is found at
+build time), encodes with `StreamEncoder` and
 answers with `DRVF` frame pieces (<= 192 KiB) and `DRVI` state JSON. Frames are one
 H.264 access unit (VideoToolbox, Media Foundation, FFmpeg when `libavcodec` is found at
 build time) or JPEG dirty tiles later sharpened as PNG; `RemoteFrame.h` holds the wire
@@ -182,3 +212,31 @@ into enter/key/mouse calls on that client's proxy with its own sequence number, 
 client's `InputArbiter` treats it like any other server, and `CDNY` shows "controlled".
 Clients opt out with `remoteView/allowViewing`. Clipboards follow the viewer like the cursor: the viewer's enter reads our own clipboard first (normally read only when the cursor leaves) and sends it, a copy here while the viewer drives is pushed at once, and the client sends its clipboard back on the viewer's leave (focus out). A press that takes over is held until the queued clipboard chunks have gone out (`RemoteView::holding`), so a paste typed first works. The IPC frame lines are big: don't log
 them.
+
+**Copy hint** (`gui/clipboard/CopyFeedback`, `widgets/CopyToast`): a pill at the bottom
+centre of the screen after every clipboard change, with a preview. `ClipboardMonitor`
+emits `copied()` for every change while notifying is on (even with the history off, paused
+or skipping secrets) and `copySourceResolved()` when a core log line names the computer it
+came from up to 1 s later. On macOS `macMonitorCopyShortcuts` (NSEvent global + local
+monitors, needs Accessibility) reports Cmd+C/X; `CopyFeedback` then polls the pasteboard
+every 50 ms and shows a failure with a reason (secure input, nothing changed in the named
+app) if nothing changed within 1 s; a change up to 4 s later replaces it. A context-menu
+copy can't be checked. Unchanged content from another computer is never shown (Deskflow
+re-syncs it), and another computer's clipboard landing within 2 s of a local copy shows a
+"replaced" warning. Settings `gui/copyHint`, `gui/copyHintFailures` on the Screen Hints page.
+
+**Wayland (GNOME, Ubuntu 26.04 has nothing else)**: nothing works without going through the
+desktop, and each part takes a different road:
+- Clipboard: `XWaylandClipboard` reads and writes the Xwayland clipboard, which mutter keeps in
+  step with the Wayland one. The portal's clipboard is only used when Xwayland is missing.
+- The GUI runs on xcb (Xwayland) so that clipboard history, hints and overlays work; Wayland
+  shows an app the clipboard only while it has the focus.
+- Shortcuts: `gui/clipboard/PortalShortcuts`. The desktop keeps one list per app id and each
+  registration replaces it, so the core must not register its own: that is why the packages stay
+  on Ubuntu's libportal 0.9.1. Hotkeys from the server layout don't fire while the cursor is on
+  a Wayland server.
+- Screenshots: `ScreenshotTool` takes the picture through the Screenshot portal.
+- Remote view: `ScreenCapturerWayland`. The user approves it once; the restore token is kept in
+  `client/xdpScreenCastToken`. `ScreenCapturer::Status::Waiting` means the dialog is open.
+- Test it for real in an ubuntu:26.04 container: systemd, `gnome-shell --headless
+  --virtual-monitor 1600x900`, and input through mutter's `org.gnome.Mutter.RemoteDesktop`.

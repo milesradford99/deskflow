@@ -28,6 +28,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QSharedMemory>
+#include <QThread>
 #include <QTimer>
 #include <QUrl>
 
@@ -58,6 +59,16 @@ int main(int argc, char *argv[])
 #if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
   if (QT_VERSION < QT_VERSION_CHECK(6, 10, 0))
     deskflow::platform::setAppId();
+#endif
+
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
+  // On Wayland an app can neither place its windows, keep them on top nor see the clipboard while
+  // it is in the background. Through Xwayland it can, and the clipboard history, screen hints and
+  // screenshot thumbnail need all three.
+  if (deskflow::platform::isWayland() && !qEnvironmentVariableIsEmpty("DISPLAY") &&
+      qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
+    qputenv("QT_QPA_PLATFORM", "xcb");
+  }
 #endif
 
   QCoreApplication::setApplicationName(kAppName);
@@ -120,12 +131,26 @@ int main(int argc, char *argv[])
   if (sharedMemory.attach())
     sharedMemory.detach();
 
-  // If we can create 1 byte of SHM we are the only instance
-  if (!sharedMemory.create(1)) {
+  // If we can create 1 byte of SHM we are the only instance. Right after "Quit & Reopen" the
+  // old instance may still be on its way out (its window gone, no longer answering): give it a
+  // few seconds to finish instead of calling ourselves a duplicate and quitting.
+  bool onlyInstance = sharedMemory.create(1);
+  for (int attempt = 0; !onlyInstance && attempt < 20; ++attempt) {
+    QLocalSocket probe;
+    probe.connectToServer(shmId, QLocalSocket::ReadWrite);
+    if (probe.waitForConnected(500))
+      break; // a running instance answers: really a duplicate
+    QThread::msleep(250);
+    if (sharedMemory.attach())
+      sharedMemory.detach();
+    onlyInstance = sharedMemory.create(1);
+  }
+
+  if (!onlyInstance) {
     // Ping the running instance to have it show itself, or run a command
     QLocalSocket socket;
     socket.connectToServer(shmId, QLocalSocket::ReadWrite);
-    if (!socket.waitForConnected()) {
+    if (!socket.waitForConnected(3000)) {
       // If we can't connect to the other instance tell the user its running.
       // This should never happen but just incase we should show something
       QMessageBox::information(nullptr, kAppName, QObject::tr("%1 is already running").arg(kAppName));

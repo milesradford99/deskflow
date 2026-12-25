@@ -14,6 +14,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -58,6 +59,7 @@ public:
   void *getEventTarget() const override;
   bool getClipboard(ClipboardID id, IClipboard *) const override;
   void getShape(int32_t &x, int32_t &y, int32_t &width, int32_t &height) const override;
+  std::vector<deskflow::DisplayRect> getDisplays() const override;
   void getCursorPos(int32_t &x, int32_t &y) const override;
 
   /**
@@ -185,6 +187,7 @@ private: // HACK
   bool ignore() const;
 
   // update computer size cache
+  static BOOL CALLBACK addMonitorRect(HMONITOR monitor, HDC dc, LPRECT rect, LPARAM data);
   void updateComputerShape();
 
   // fix timer callback
@@ -272,6 +275,9 @@ private:
 
   // true if system appears to have multiple monitors
   bool m_multimon = false;
+
+  // bounds of each monitor
+  std::vector<deskflow::DisplayRect> m_displays;
 
   // last mouse position
   int32_t m_xCursor = 0;

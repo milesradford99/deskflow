@@ -16,10 +16,14 @@
 
 namespace deskflow::remote {
 
+//! detail() when the user turned the desktop's screen sharing dialog down, or stopped sharing there.
+//! The viewer recognises it, so it is part of the protocol.
+inline constexpr auto kSharingDeclined = "the user declined to share the screen";
+
 //! Takes pictures of the screen for the remote view
 /*!
 Everything is called from one capture thread, never the core's event thread.
-ScreenCaptureKit on macOS, GDI on Windows, the X server elsewhere.
+ScreenCaptureKit on macOS, GDI on Windows, the X server or the desktop portal elsewhere.
 */
 class ScreenCapturer
 {
@@ -27,7 +31,8 @@ public:
   enum class Status
   {
     Ok,
-    Unsupported, //!< this platform or session can't be captured (e.g. Wayland)
+    Unsupported, //!< this platform or session can't be captured (e.g. Wayland without PipeWire)
+    Waiting,     //!< the desktop is asking the user; call displays() and start() again soon
     Denied,      //!< the user hasn't allowed screen recording
     Failed
   };
@@ -44,6 +49,12 @@ public:
   virtual QImage grab(int timeoutMs) = 0;
 
   virtual void stop() = 0;
+
+  //! No more pictures will come (the user stopped sharing on that computer): start() again to learn why
+  virtual bool ended()
+  {
+    return false;
+  }
 
   //! Why start() failed, for the log
   virtual QString detail() const

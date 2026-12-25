@@ -15,6 +15,7 @@
 #include "Theme.h"
 
 #include "clipboard/ClipboardHistory.h"
+#include "clipboard/CopyFeedback.h"
 #include "dialogs/AboutDialog.h"
 #include "dialogs/ClientConfigDialog.h"
 #include "dialogs/FingerprintDialog.h"
@@ -149,6 +150,9 @@ MainWindow::MainWindow()
   // In case of a previous crash remove first
   QLocalServer::removeServer(m_guiSocketName);
   m_guiDupeChecker->listen(m_guiSocketName);
+  // Stop answering as soon as we start quitting: a new instance (System Settings' "Quit &
+  // Reopen") waits for us to be gone instead of handing itself over to a dying process.
+  connect(qApp, &QCoreApplication::aboutToQuit, m_guiDupeChecker, &QLocalServer::close);
 
   m_clipboardHistory = new deskflow::gui::clipboard::ClipboardHistory(this, this);
   m_screenshotTool = new deskflow::gui::screenshot::ScreenshotTool(this, this);
@@ -156,6 +160,14 @@ MainWindow::MainWindow()
       m_clipboardHistory, &deskflow::gui::clipboard::ClipboardHistory::editImageRequested, m_screenshotTool,
       &deskflow::gui::screenshot::ScreenshotTool::edit
   );
+  m_copyFeedback = new deskflow::gui::clipboard::CopyFeedback(m_clipboardHistory->monitor(), this);
+#if defined(Q_OS_MACOS)
+  macMonitorCopyShortcuts([this](bool cut, const QString &appName) {
+    if (m_copyFeedback)
+      m_copyFeedback->shortcutPressed(cut, appName);
+  });
+#endif
+  applyCopyHintSettings();
   setupPages();
 
   createMenuBar();
@@ -351,6 +363,11 @@ void MainWindow::connectSlots()
 
 void MainWindow::settingsChanged(const QString &key)
 {
+  if (key == Settings::Gui::CopyHint || key == Settings::Gui::CopyHintFailures) {
+    applyCopyHintSettings();
+    return;
+  }
+
   if (key == Settings::Gui::OverlayShowKeys || key == Settings::Gui::OverlayShowActivity) {
     if (m_activityOverlay)
       applyActivityOverlaySettings();
@@ -428,6 +445,7 @@ void MainWindow::setupPages()
         tr("Switched to %1").arg(Settings::value(Settings::Core::ComputerName).toString())
     );
   });
+  connect(overlayPage, &OverlayPage::previewCopy, this, [this] { m_copyFeedback->showPreview(); });
   connect(overlayPage, &OverlayPage::previewCursor, this, [this] {
     if (!m_cursorLocator)
       m_cursorLocator = new CursorLocator(); // NOSONAR - deleted in destructor
@@ -550,6 +568,14 @@ void MainWindow::applyActivityOverlaySettings()
 
   // The core only sends key presses while this is on, so nothing flows when the overlay is off.
   m_coreProcess.setKeyOverlayEnabled(showKeys);
+}
+
+void MainWindow::applyCopyHintSettings()
+{
+  if (!m_copyFeedback)
+    return;
+  m_copyFeedback->setEnabled(Settings::value(Settings::Gui::CopyHint).toBool());
+  m_copyFeedback->setFailuresEnabled(Settings::value(Settings::Gui::CopyHintFailures).toBool());
 }
 
 void MainWindow::handleCursorArrival(const QString &type, const QStringList &fields)

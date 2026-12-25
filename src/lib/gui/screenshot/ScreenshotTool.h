@@ -70,13 +70,18 @@ Q_SIGNALS:
 private:
   void applyShortcut();
   void captured(const QImage &image);
-  void captureWithSelector();
+  //! Replaces the thumbnail window with a new one.
+  void renewThumbnail();
+  //! Let the user pick an area of \c desktop, or of the screens as they are now if it is null
+  void captureWithSelector(const QImage &desktop = {});
+  void captureWithPortal(bool interactive);
+  void showUnreadableScreen();
   void copyToClipboard(const QImage &image);
 
   QWidget *m_dialogParent;
   clipboard::GlobalHotkey *m_hotkey;
   QAction *m_action;
-  ScreenshotThumbnail *m_thumbnail;
+  ScreenshotThumbnail *m_thumbnail = nullptr;
   QProcess *m_process = nullptr;
   bool m_busy = false;
   QList<QPointer<ScreenshotEditor>> m_editors;

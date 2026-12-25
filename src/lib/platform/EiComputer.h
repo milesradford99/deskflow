@@ -19,6 +19,7 @@
 #include <climits>
 #include <libei.h>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -28,6 +29,7 @@ struct ei_seat;
 struct ei_device;
 
 class EventQueueTimer;
+class XWaylandClipboard;
 
 namespace deskflow {
 
@@ -91,6 +93,16 @@ public:
 
   // Send clipboard event (needed by PortalInputCapture)
   void sendClipboardEvent(EventTypes type, ClipboardID id) const;
+
+  //! True when the clipboard goes through Xwayland, so the portal's own clipboard stays unused
+  bool usesXWaylandClipboard() const
+  {
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+    return m_xwaylandClipboard != nullptr;
+#else
+    return false;
+#endif
+  }
 
   // Local clipboard cache (used by PortalRemoteDesktop to land selection reads)
   EiClipboard *getClipboardCache() const
@@ -158,6 +170,9 @@ private:
 
   // clipboard stuff
   EiClipboard *m_clipboard = nullptr;
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+  std::unique_ptr<XWaylandClipboard> m_xwaylandClipboard;
+#endif
   size_t m_maximumClipboardSize = INT_MAX;
 
   std::vector<ei_device *> m_eiDevices;

@@ -8,6 +8,7 @@
 #pragma once
 
 #include "deskflow/ClipboardTypes.h"
+#include "deskflow/DisplayLayout.h"
 #include "deskflow/IComputer.h"
 #include "deskflow/KeyTypes.h"
 #include "deskflow/MouseTypes.h"
@@ -243,6 +244,9 @@ public:
   the computer that cause the cursor to jump to another computer.
   */
   int32_t getJumpZoneSize() const;
+
+  //! The displays, for finding the edges the cursor can leave by
+  deskflow::DisplayLayout getDisplayLayout() const;
 
   //! Get cursor center position
   /*!
