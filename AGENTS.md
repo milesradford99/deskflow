@@ -75,7 +75,8 @@ scripts/dev/screenshot.sh out.png dark [seed.conf]   # look at the GUI without a
 ## CI
 
 `.github/workflows/continuous-integration.yml` runs on every push to `master` and
-`claude/**`: lint, then macOS arm64, macOS x64, Windows x64 and Debian testing. Each job
+`claude/**`: lint, then macOS arm64, macOS x64, Windows x64, Debian testing and Ubuntu
+26.04 (the owner's Ubuntu; the Debian package needs newer libraries than it has). Each job
 uploads its package (dmg / msi + portable zip / deb) as a workflow artifact; tags `v*`
 publish a release. A full run takes about 15 minutes; pushing again cancels the run in
 progress.
