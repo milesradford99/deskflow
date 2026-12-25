@@ -200,7 +200,8 @@ client options are still dialogs (`ServerConfigDialog`, `ClientConfigDialog`).
 **Remote view** (`remoteview/`, protocol 1.11): the server shows a client's screen in a
 window and drives it from there. The server sends `DRVS` (JSON settings: display,
 quality, fps, codecs); the client's `RemoteViewSender` captures (`ScreenCapturer*`:
-ScreenCaptureKit, GDI, X11/XShm; Wayland unsupported), encodes with `StreamEncoder` and
+ScreenCaptureKit, GDI, X11/XShm, and on Wayland the ScreenCast portal with PipeWire when `libpipewire-0.3` is found at
+build time), encodes with `StreamEncoder` and
 answers with `DRVF` frame pieces (<= 192 KiB) and `DRVI` state JSON. Frames are one
 H.264 access unit (VideoToolbox, Media Foundation, FFmpeg when `libavcodec` is found at
 build time) or JPEG dirty tiles later sharpened as PNG; `RemoteFrame.h` holds the wire
@@ -223,3 +224,19 @@ app) if nothing changed within 1 s; a change up to 4 s later replaces it. A cont
 copy can't be checked. Unchanged content from another computer is never shown (Deskflow
 re-syncs it), and another computer's clipboard landing within 2 s of a local copy shows a
 "replaced" warning. Settings `gui/copyHint`, `gui/copyHintFailures` on the Screen Hints page.
+
+**Wayland (GNOME, Ubuntu 26.04 has nothing else)**: nothing works without going through the
+desktop, and each part takes a different road:
+- Clipboard: `XWaylandClipboard` reads and writes the Xwayland clipboard, which mutter keeps in
+  step with the Wayland one. The portal's clipboard is only used when Xwayland is missing.
+- The GUI runs on xcb (Xwayland) so that clipboard history, hints and overlays work; Wayland
+  shows an app the clipboard only while it has the focus.
+- Shortcuts: `gui/clipboard/PortalShortcuts`. The desktop keeps one list per app id and each
+  registration replaces it, so the core must not register its own: that is why the packages stay
+  on Ubuntu's libportal 0.9.1. Hotkeys from the server layout don't fire while the cursor is on
+  a Wayland server.
+- Screenshots: `ScreenshotTool` takes the picture through the Screenshot portal.
+- Remote view: `ScreenCapturerWayland`. The user approves it once; the restore token is kept in
+  `client/xdpScreenCastToken`. `ScreenCapturer::Status::Waiting` means the dialog is open.
+- Test it for real in an ubuntu:26.04 container: systemd, `gnome-shell --headless
+  --virtual-monitor 1600x900`, and input through mutter's `org.gnome.Mutter.RemoteDesktop`.

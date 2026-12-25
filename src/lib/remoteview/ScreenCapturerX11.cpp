@@ -7,6 +7,9 @@
 // Remote view capture from an X server: XShm when the server offers it, else XGetImage.
 
 #include "remoteview/ScreenCapturer.h"
+#if HAVE_PIPEWIRE
+#include "remoteview/ScreenCapturerWayland.h"
+#endif
 
 #include "common/PlatformInfo.h"
 
@@ -72,7 +75,7 @@ public:
   {
     stop();
     if (deskflow::platform::isWayland()) {
-      m_detail = QStringLiteral("Wayland sessions can't be captured yet");
+      m_detail = QStringLiteral("this build can't capture Wayland sessions");
       return Status::Unsupported;
     }
     const auto rects = displays();
@@ -217,6 +220,10 @@ private:
 
 std::unique_ptr<ScreenCapturer> createScreenCapturer(const QString &x11Display)
 {
+#if HAVE_PIPEWIRE
+  if (deskflow::platform::isWayland())
+    return createWaylandScreenCapturer();
+#endif
   return std::make_unique<X11Capturer>(x11Display);
 }
 

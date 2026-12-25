@@ -27,7 +27,7 @@ ClipboardHistory::ClipboardHistory(QWidget *dialogParent, QObject *parent)
       m_model(new ClipboardHistoryModel(storageDir(), this)),
       m_monitor(new ClipboardMonitor(m_model, this)),
       m_popup(new ClipboardHistoryPopup(m_model)),
-      m_hotkey(new GlobalHotkey(this))
+      m_hotkey(new GlobalHotkey(kShowCommand, tr("Open clipboard history"), this))
 {
   m_showAction = new QAction(tr("Clipboard History"), this);
   m_showAction->setIcon(QIcon::fromTheme(QStringLiteral("edit-copy")));
@@ -38,6 +38,7 @@ ClipboardHistory::ClipboardHistory(QWidget *dialogParent, QObject *parent)
   m_popup->setSettingsMenu(m_menu);
 
   connect(m_hotkey, &GlobalHotkey::activated, this, &ClipboardHistory::togglePopup);
+  connect(m_hotkey, &GlobalHotkey::registrationChanged, this, &ClipboardHistory::updateStateUi);
   connect(m_popup, &ClipboardHistoryPopup::copyRequested, this, &ClipboardHistory::copy);
   connect(m_popup, &ClipboardHistoryPopup::pinToggled, this, [this](const QString &id) {
     if (const auto *item = m_model->item(id))
@@ -188,6 +189,7 @@ void ClipboardHistory::editShortcut()
 
   const auto previous = Settings::value(Settings::ClipboardHistory::Shortcut).toString();
   const auto chosen = chosenSequence->toString(QKeySequence::PortableText);
+  GlobalHotkey::forgetAnswer();
   Settings::setValue(Settings::ClipboardHistory::Shortcut, chosen);
   applyShortcut();
 
@@ -228,7 +230,7 @@ void ClipboardHistory::updateStateUi()
     m_sensitiveAction->setChecked(Settings::value(Settings::ClipboardHistory::IgnoreSensitive).toBool());
   }
 
-  const auto shortcut = m_hotkey->shortcut().toString(QKeySequence::NativeText);
+  const auto shortcut = m_hotkey->text();
   m_shortcutAction->setText(
       shortcut.isEmpty()
           ? tr("Set shortcut…")
@@ -243,7 +245,7 @@ QString ClipboardHistory::shortcutText(bool *registered) const
 {
   if (registered)
     *registered = m_hotkey->isRegistered();
-  return m_hotkey->shortcut().toString(QKeySequence::NativeText);
+  return m_hotkey->text();
 }
 
 int ClipboardHistory::itemCount() const

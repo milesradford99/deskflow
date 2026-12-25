@@ -23,6 +23,7 @@
 #include <X11/Xatom.h>
 #include <algorithm>
 #include <cstring>
+#include <poll.h>
 
 #if HAVE_FORMAT
 #include <format>
@@ -1217,49 +1218,36 @@ bool XWindowsClipboard::CICCCMGetClipboard::readClipboard(
   // synchronize with server before we start following timeout countdown
   XSync(display, False);
 
-  // Xlib inexplicably omits the ability to wait for an event with
-  // a timeout.  (it's inexplicable because there's no portable way
-  // to do it.)  we'll poll until we have what we're looking for or
-  // a timeout expires.  we use a timeout so we don't get locked up
-  // by badly behaved selection owners.
+  // Xlib can't wait for an event with a timeout, so wait on the connection.  the
+  // timeout keeps a badly behaved owner from locking us up, also half way through
+  // a transfer; an owner that has begun to answer gets longer for the next piece.
   XEvent xevent;
   std::vector<XEvent> events;
-  Stopwatch timeout(false);             // timer not stopped, not triggered
-  static const double s_timeout = 0.25; // FIXME -- is this too short?
-  bool noWait = false;
+  Stopwatch timeout(false);                   // timer not stopped, not triggered
+  static const double s_answerTimeout = 0.25; // FIXME -- is this too short?
+  static const double s_pieceTimeout = 2.0;
+  bool answered = false;
   while (!m_done && !m_failed) {
-    // fail if timeout has expired
-    if (timeout.getTime() >= s_timeout) {
+    const double remaining = (answered ? s_pieceTimeout : s_answerTimeout) - timeout.getTime();
+    if (remaining <= 0) {
       m_failed = true;
       break;
     }
 
-    // process events if any otherwise sleep
-    if (noWait || XPending(display) > 0) {
-      while (!m_done && !m_failed && (noWait || XPending(display) > 0)) {
-        // fail if timeout has expired
-        if (timeout.getTime() >= s_timeout) {
-          m_failed = true;
-          break;
-        }
+    if (XPending(display) == 0) {
+      pollfd connection = {ConnectionNumber(display), POLLIN, 0};
+      poll(&connection, 1, static_cast<int>(remaining * 1000) + 1);
+      continue;
+    }
 
-        XNextEvent(display, &xevent);
-        if (!processEvent(display, &xevent)) {
-          // not processed so save it
-          events.push_back(xevent);
-        } else {
-          // reset timer since we've made some progress
-          timeout.reset();
-
-          // don't sleep anymore, just block waiting for events.
-          // we're assuming here that the clipboard owner will
-          // complete the protocol correctly.  if we continue to
-          // sleep we'll get very bad performance.
-          noWait = true;
-        }
-      }
+    XNextEvent(display, &xevent);
+    if (!processEvent(display, &xevent)) {
+      // not processed so save it
+      events.push_back(xevent);
     } else {
-      Arch::sleep(0.01);
+      // reset timer since we've made some progress
+      timeout.reset();
+      answered = true;
     }
   }
 

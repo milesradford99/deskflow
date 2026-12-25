@@ -26,6 +26,7 @@ namespace {
 
 constexpr int kGrabTimeoutMs = 100;
 constexpr int kRetryMs = 2000;
+constexpr int kWaitingRetryMs = 100;
 
 QString stateName(ScreenCapturer::Status status)
 {
@@ -35,6 +36,8 @@ QString stateName(ScreenCapturer::Status status)
     return QStringLiteral("streaming");
   case Unsupported:
     return QStringLiteral("unsupported");
+  case Waiting:
+    return QStringLiteral("waiting");
   case Denied:
     return QStringLiteral("denied");
   default:
@@ -181,6 +184,7 @@ void RemoteViewSender::run()
   StreamEncoder encoder;
   uint64_t version = 0;
   bool capturing = false;
+  QString told; // the problem the server knows about
   Settings settings;
   std::vector<QRect> displays;
   QRect source;
@@ -201,6 +205,8 @@ void RemoteViewSender::run()
       if (m_stop)
         break;
       if (version != m_settingsVersion || !capturing) {
+        if (version != m_settingsVersion)
+          told.clear();
         version = m_settingsVersion;
         settings = m_settings;
         capturing = false;
@@ -218,17 +224,22 @@ void RemoteViewSender::run()
       encoder.requestKeyFrame();
       lastCodec.clear();
       if (status != ScreenCapturer::Status::Ok) {
-        LOG_WARN("remote view: can't capture the screen: %s", qPrintable(capturer->detail()));
-        postInfo(stateName(status), displays, {}, capturer->detail());
+        const bool waiting = status == ScreenCapturer::Status::Waiting;
+        if (const QString problem = stateName(status) + capturer->detail(); problem != told) {
+          LOG_WARN("remote view: can't capture the screen: %s", qPrintable(capturer->detail()));
+          postInfo(stateName(status), displays, {}, capturer->detail());
+          told = problem;
+        }
         std::unique_lock lock{m_mutex};
         // try again in a while (the user may grant the permission), or as soon as the settings change
-        m_wake.wait_for(lock, std::chrono::milliseconds(kRetryMs), [this, version] {
+        m_wake.wait_for(lock, std::chrono::milliseconds(waiting ? kWaitingRetryMs : kRetryMs), [this, version] {
           return m_stop || version != m_settingsVersion;
         });
         continue;
       }
       source = displays.empty() ? QRect() : displays[static_cast<size_t>(display)];
       capturing = true;
+      told.clear();
       last = QImage();
       settings.display = display;
     }
@@ -237,6 +248,10 @@ void RemoteViewSender::run()
 
     QImage picture = capturer->grab(kGrabTimeoutMs);
     if (picture.isNull()) {
+      if (capturer->ended()) {
+        capturing = false;
+        continue;
+      }
       if (!encoder.hasIdleWork() || last.isNull())
         continue;
       picture = last; // nothing new on screen: use the time to sharpen tiles

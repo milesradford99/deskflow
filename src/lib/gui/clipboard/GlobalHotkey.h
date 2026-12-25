@@ -16,28 +16,33 @@ namespace deskflow::gui::clipboard {
  * @brief A system wide keyboard shortcut for the GUI process.
  *
  * Uses RegisterHotKey on Windows, Carbon hot keys on macOS and a passive key
- * grab on X11. Wayland compositors do not allow this, so isSupported() is
- * false there and the shortcut must be bound in the desktop settings instead.
+ * grab on X11. On Wayland the desktop portal registers it (PortalShortcuts): the
+ * user is asked once and may choose other keys. Desktops without that portal
+ * can't do it, so isSupported() is false there and the shortcut must be bound in
+ * the desktop settings instead.
  */
 class GlobalHotkey : public QObject, public QAbstractNativeEventFilter
 {
   Q_OBJECT
 public:
-  explicit GlobalHotkey(QObject *parent = nullptr);
+  /// @p name identifies the shortcut to the desktop, @p description tells the user what it does.
+  explicit GlobalHotkey(const QString &name, const QString &description, QObject *parent = nullptr);
   ~GlobalHotkey() override;
 
   static bool isSupported();
 
   /// Register @p sequence (only its first chord is used). An empty sequence unregisters.
   bool setShortcut(const QKeySequence &sequence);
+  /// The user is choosing a shortcut: on Wayland, ask them to allow it even if they said no before.
+  static void forgetAnswer();
   QKeySequence shortcut() const
   {
     return m_sequence;
   }
-  bool isRegistered() const
-  {
-    return m_registered;
-  }
+  /// On Wayland also true while the user is still being asked; registrationChanged() follows.
+  bool isRegistered() const;
+  /// The shortcut for display: what the desktop really uses, if it lets the user change it.
+  QString text() const;
   /// Distinguishes this shortcut from the app's other global shortcuts.
   quint32 id() const
   {
@@ -51,11 +56,16 @@ public:
 
 Q_SIGNALS:
   void activated();
+  void registrationChanged();
 
 private:
   bool registerNative(Qt::Key key, Qt::KeyboardModifiers modifiers);
   void unregisterNative();
 
+  static bool usesPortal();
+
+  QString m_name;
+  QString m_description;
   QKeySequence m_sequence;
   bool m_registered = false;
   quint32 m_id = 0;

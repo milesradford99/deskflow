@@ -6,6 +6,11 @@
 
 #include "GlobalHotkey.h"
 
+#if defined(DESKFLOW_PORTAL)
+#include "PortalShortcuts.h"
+#endif
+#include "common/PlatformInfo.h"
+
 #include <QCoreApplication>
 #include <QDebug>
 #include <QGuiApplication>
@@ -248,11 +253,24 @@ unsigned int nativeModifiers(Qt::KeyboardModifiers mods)
 
 } // namespace
 
-GlobalHotkey::GlobalHotkey(QObject *parent) : QObject(parent)
+GlobalHotkey::GlobalHotkey(const QString &name, const QString &description, QObject *parent)
+    : QObject(parent),
+      m_name(name),
+      m_description(description)
 {
   static quint32 s_nextId = 1;
   m_id = s_nextId++;
-  // Nothing to do until a shortcut is set.
+#if defined(DESKFLOW_PORTAL)
+  if (usesPortal()) {
+    auto *portal = PortalShortcuts::instance();
+    connect(portal, &PortalShortcuts::activated, this, [this](const QString &activatedName) {
+      if (activatedName == m_name)
+        trigger();
+    });
+    connect(portal, &PortalShortcuts::changed, this, &GlobalHotkey::registrationChanged);
+  }
+#endif
+  // Nothing else to do until a shortcut is set.
 }
 
 GlobalHotkey::~GlobalHotkey()
@@ -266,12 +284,52 @@ GlobalHotkey::~GlobalHotkey()
 #endif
 }
 
+bool GlobalHotkey::usesPortal()
+{
+#if defined(DESKFLOW_PORTAL)
+  return PortalShortcuts::isAvailable();
+#else
+  return false;
+#endif
+}
+
+void GlobalHotkey::forgetAnswer()
+{
+#if defined(DESKFLOW_PORTAL)
+  if (usesPortal())
+    PortalShortcuts::instance()->forgetAnswer();
+#endif
+}
+
+bool GlobalHotkey::isRegistered() const
+{
+#if defined(DESKFLOW_PORTAL)
+  if (usesPortal())
+    return PortalShortcuts::instance()->isRegistered(m_name);
+#endif
+  return m_registered;
+}
+
+QString GlobalHotkey::text() const
+{
+#if defined(DESKFLOW_PORTAL)
+  if (usesPortal()) {
+    if (const auto actual = PortalShortcuts::instance()->sequence(m_name); !actual.isEmpty())
+      return actual.toString(QKeySequence::NativeText);
+  }
+#endif
+  return m_sequence.toString(QKeySequence::NativeText);
+}
+
 bool GlobalHotkey::isSupported()
 {
+  if (usesPortal())
+    return true;
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
   return true;
 #elif defined(DESKFLOW_X11_HOTKEY)
-  return x11Display() != nullptr;
+  // Xwayland only sees the keys pressed in X11 windows
+  return x11Display() != nullptr && !deskflow::platform::isWayland();
 #else
   return false;
 #endif
@@ -281,6 +339,13 @@ bool GlobalHotkey::setShortcut(const QKeySequence &sequence)
 {
   unregisterNative();
   m_sequence = sequence;
+
+#if defined(DESKFLOW_PORTAL)
+  if (usesPortal()) {
+    PortalShortcuts::instance()->set(m_name, m_description, sequence);
+    return sequence.isEmpty() || isRegistered();
+  }
+#endif
 
   if (sequence.isEmpty())
     return true;

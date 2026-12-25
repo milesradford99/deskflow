@@ -20,6 +20,9 @@
 #include "platform/EiKeyState.h"
 #include "platform/PortalInputCapture.h"
 #include "platform/PortalRemoteDesktop.h"
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+#include "platform/XWaylandClipboard.h"
+#endif
 
 #include <algorithm>
 #include <bit>
@@ -57,6 +60,17 @@ EiComputer::EiComputer(bool isPrimary, IEventQueue *events, bool usePortal)
     handleSystemEvent(e);
   });
 
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+  // before the portal sessions: whether they ask for the clipboard depends on it
+  m_xwaylandClipboard = std::make_unique<XWaylandClipboard>([this] {
+    sendClipboardEvent(EventTypes::ClipboardGrabbed, kClipboardClipboard);
+  });
+  if (!m_xwaylandClipboard->isAvailable()) {
+    LOG_WARN("no Xwayland, the clipboard is only shared if the desktop portal offers it");
+    m_xwaylandClipboard.reset();
+  }
+#endif
+
   if (usePortal) {
     m_events->addHandler(EventTypes::EIConnected, getEventTarget(), [this](const auto &e) {
       handleConnectedToEisEvent(e);
@@ -93,6 +107,9 @@ EiComputer::EiComputer(bool isPrimary, IEventQueue *events, bool usePortal)
 
 EiComputer::~EiComputer()
 {
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+  m_xwaylandClipboard.reset(); // its thread sends events for this object
+#endif
   m_events->adoptBuffer(nullptr);
   m_events->removeHandler(EventTypes::System, m_events->getSystemTarget());
 
@@ -180,6 +197,12 @@ void *EiComputer::getEventTarget() const
 
 bool EiComputer::getClipboard(ClipboardID id, IClipboard *clipboard) const
 {
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+  if (m_xwaylandClipboard) {
+    return id == kClipboardClipboard && m_xwaylandClipboard->get(clipboard);
+  }
+#endif
+
   // If using portal input capture, get clipboard from there
   if (m_portalInputCapture) {
     const auto sourceClipboard = m_portalInputCapture->getClipboard(id);
@@ -484,6 +507,12 @@ void EiComputer::leave()
 
 bool EiComputer::setClipboard(ClipboardID id, const IClipboard *clipboard)
 {
+#ifdef HAVE_XWAYLAND_CLIPBOARD
+  if (m_xwaylandClipboard) {
+    return id == kClipboardClipboard && m_xwaylandClipboard->set(clipboard);
+  }
+#endif
+
   if (!clipboard) {
     return false;
   }

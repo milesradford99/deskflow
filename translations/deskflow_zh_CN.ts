@@ -1934,6 +1934,10 @@ Enabling this setting will disable the server config GUI.</source>
 <context>
     <name>deskflow::gui::clipboard::ClipboardHistory</name>
     <message>
+        <source>Open clipboard history</source>
+        <translation>打开剪贴板历史</translation>
+    </message>
+    <message>
         <source>Clipboard History</source>
         <translation>剪贴板历史</translation>
     </message>
@@ -3204,6 +3208,30 @@ Copy something on any of your computers and it will show up here.</source>
         <translation>请在 %1 上允许 Deskflow 录制屏幕（Mac 上为「系统设置 &gt; 隐私与安全性 &gt; 录屏与系统录音」），然后在那台电脑上重新启动 Deskflow。</translation>
     </message>
     <message>
+        <source>Screen sharing declined</source>
+        <translation>屏幕共享被拒绝</translation>
+    </message>
+    <message>
+        <source>%1 isn&apos;t sharing its screen</source>
+        <translation>%1 没有共享屏幕</translation>
+    </message>
+    <message>
+        <source>Sharing was declined or stopped on %1. Close this window and open it again to ask again.</source>
+        <translation>共享在 %1 上被拒绝或停止了。关闭此窗口再重新打开，会再次请求授权。</translation>
+    </message>
+    <message>
+        <source>Waiting for permission</source>
+        <translation>等待授权</translation>
+    </message>
+    <message>
+        <source>Allow screen sharing on %1</source>
+        <translation>请在 %1 上允许共享屏幕</translation>
+    </message>
+    <message>
+        <source>A dialog has opened on %1: choose the display and click Share. It only asks the first time.</source>
+        <translation>%1 上弹出了一个对话框：选择显示器，然后点击“共享”。只有第一次会询问。</translation>
+    </message>
+    <message>
         <source>Viewing turned off</source>
         <translation>已关闭远程查看</translation>
     </message>
@@ -3228,8 +3256,12 @@ Copy something on any of your computers and it will show up here.</source>
         <translation>请把 %1 上的 Deskflow 更新到与这台电脑相同的版本。</translation>
     </message>
     <message>
+        <source>Remote viewing works on macOS, Windows and Linux. On Linux with Wayland, Deskflow has to be built with PipeWire.</source>
+        <translation>远程查看支持 macOS、Windows 和 Linux。在使用 Wayland 的 Linux 上，Deskflow 需要在编译时启用 PipeWire。</translation>
+    </message>
+    <message>
         <source>Remote viewing works on macOS, Windows and Linux with X11; Wayland isn&apos;t supported yet.</source>
-        <translation>远程查看支持 macOS、Windows 和使用 X11 的 Linux，暂不支持 Wayland。</translation>
+        <translation type="vanished">远程查看支持 macOS、Windows 和使用 X11 的 Linux，暂不支持 Wayland。</translation>
     </message>
     <message>
         <source>Capture failed</source>
@@ -3443,6 +3475,10 @@ Copy something on any of your computers and it will show up here.</source>
 </context>
 <context>
     <name>deskflow::gui::screenshot::ScreenshotTool</name>
+    <message>
+        <source>Take a screenshot</source>
+        <translation>截图</translation>
+    </message>
     <message>
         <source>Take Screenshot</source>
         <translation>截屏</translation>

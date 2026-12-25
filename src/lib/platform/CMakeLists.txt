@@ -164,6 +164,12 @@ elseif(UNIX)
   endif()
 
   if(LIBEI_FOUND)
+    if(BUILD_X11_SUPPORT AND HAVE_Xfixes)
+      list(APPEND PLATFORM_SOURCES
+        XWaylandClipboard.cpp
+        XWaylandClipboard.h
+      )
+    endif()
     list(APPEND PLATFORM_SOURCES
       EiClipboard.cpp
       EiClipboard.h
@@ -219,6 +225,9 @@ if(UNIX)
     endif()
     if(BUILD_LIBEI_SUPPORT)
       target_compile_definitions(platform PUBLIC WINAPI_LIBEI WINAPI_LIBPORTAL)
+    endif()
+    if(BUILD_LIBEI_SUPPORT AND BUILD_X11_SUPPORT AND HAVE_Xfixes)
+      target_compile_definitions(platform PUBLIC HAVE_XWAYLAND_CLIPBOARD)
     endif()
     if (HAVE_IC_RESTORE)
       target_compile_definitions(platform PUBLIC HAVE_LIBPORTAL_INPUTCAPTURE_RESTORE)

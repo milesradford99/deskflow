@@ -72,7 +72,10 @@ private:
   void captured(const QImage &image);
   //! Replaces the thumbnail window with a new one.
   void renewThumbnail();
-  void captureWithSelector();
+  //! Let the user pick an area of \c desktop, or of the screens as they are now if it is null
+  void captureWithSelector(const QImage &desktop = {});
+  void captureWithPortal(bool interactive);
+  void showUnreadableScreen();
   void copyToClipboard(const QImage &image);
 
   QWidget *m_dialogParent;

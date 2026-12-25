@@ -10,7 +10,11 @@
 #include "ScreenshotEditor.h"
 #include "ScreenshotThumbnail.h"
 
+#include "common/PlatformInfo.h"
 #include "common/Settings.h"
+#if defined(DESKFLOW_PORTAL)
+#include "gui/PortalRequest.h"
+#endif
 #include "gui/clipboard/GlobalHotkey.h"
 #include "gui/clipboard/ShortcutDialog.h"
 
@@ -28,6 +32,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
 #include <QUuid>
 #include <QWidget>
 
@@ -38,7 +43,7 @@ using clipboard::GlobalHotkey;
 ScreenshotTool::ScreenshotTool(QWidget *dialogParent, QObject *parent)
     : QObject(parent),
       m_dialogParent(dialogParent),
-      m_hotkey(new GlobalHotkey(this)),
+      m_hotkey(new GlobalHotkey(kCommand, tr("Take a screenshot"), this)),
       m_action(new QAction(tr("Take Screenshot"), this))
 {
   m_action->setMenuRole(QAction::NoRole);
@@ -47,6 +52,7 @@ ScreenshotTool::ScreenshotTool(QWidget *dialogParent, QObject *parent)
     QTimer::singleShot(250, this, &ScreenshotTool::capture);
   });
   connect(m_hotkey, &GlobalHotkey::activated, this, &ScreenshotTool::capture);
+  connect(m_hotkey, &GlobalHotkey::registrationChanged, this, &ScreenshotTool::stateChanged);
   renewThumbnail();
   reloadSettings();
 }
@@ -108,6 +114,7 @@ void ScreenshotTool::editShortcut()
     return;
 
   const auto previous = Settings::value(Settings::Screenshot::Shortcut).toString();
+  GlobalHotkey::forgetAnswer();
   Settings::setValue(Settings::Screenshot::Shortcut, chosen->toString(QKeySequence::PortableText));
   applyShortcut();
 
@@ -126,7 +133,7 @@ QString ScreenshotTool::shortcutText(bool *registered) const
 {
   if (registered)
     *registered = m_hotkey->isRegistered();
-  return m_hotkey->shortcut().toString(QKeySequence::NativeText);
+  return m_hotkey->text();
 }
 
 void ScreenshotTool::capture()
@@ -169,12 +176,60 @@ void ScreenshotTool::capture()
   });
   m_process->start(QStringLiteral("/usr/sbin/screencapture"), {QStringLiteral("-i"), path});
 #else
+#if defined(DESKFLOW_PORTAL)
+  if (deskflow::platform::isWayland()) {
+    captureWithPortal(false);
+    return;
+  }
+#endif
   m_busy = false;
   captureWithSelector();
 #endif
 }
 
-void ScreenshotTool::captureWithSelector()
+#if defined(DESKFLOW_PORTAL)
+void ScreenshotTool::captureWithPortal(bool interactive)
+{
+  // Only the desktop itself can see the screen. It hands over a picture of all of it, for our own
+  // selector; the first time it asks the user. If they said no, its own screenshot tool is left,
+  // where they choose each time what to share.
+  PortalRequest::call(
+      this, QStringLiteral("Screenshot"), QStringLiteral("Screenshot"), {QString()},
+      {{QStringLiteral("interactive"), interactive}},
+      [this, interactive](uint result, const QVariantMap &results) {
+        m_busy = false;
+        if (result == PortalRequest::Cancelled)
+          return;
+        const auto path = QUrl(results.value(QStringLiteral("uri")).toString()).toLocalFile();
+        QImage image(path);
+        if (!path.isEmpty())
+          QFile::remove(path); // the desktop leaves it in the user's pictures
+        if (result == PortalRequest::Granted && !image.isNull()) {
+          if (interactive)
+            captured(image);
+          else
+            captureWithSelector(image);
+        } else if (!interactive) {
+          m_busy = true;
+          captureWithPortal(true);
+        } else {
+          showUnreadableScreen();
+        }
+      }
+  );
+}
+#endif
+
+void ScreenshotTool::showUnreadableScreen()
+{
+  QMessageBox::information(
+      m_dialogParent, tr("Screenshot"),
+      tr("This desktop doesn't let apps read the screen (for example on Wayland). "
+         "Use your desktop's own screenshot tool; whatever it copies still shows up in clipboard history.")
+  );
+}
+
+void ScreenshotTool::captureWithSelector(const QImage &desktop)
 {
   m_busy = true;
   auto *selector = new RegionSelector();
@@ -183,14 +238,10 @@ void ScreenshotTool::captureWithSelector()
     captured(image);
   });
   connect(selector, &RegionSelector::cancelled, this, [this] { m_busy = false; });
-  if (!selector->start()) {
+  if (!(desktop.isNull() ? selector->start() : selector->startWith(desktop))) {
     m_busy = false;
     selector->deleteLater();
-    QMessageBox::information(
-        m_dialogParent, tr("Screenshot"),
-        tr("This desktop doesn't let apps read the screen (for example on Wayland). "
-           "Use your desktop's own screenshot tool; whatever it copies still shows up in clipboard history.")
-    );
+    showUnreadableScreen();
   }
 }
 

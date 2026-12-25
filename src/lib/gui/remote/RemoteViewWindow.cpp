@@ -10,6 +10,7 @@
 #include "common/Settings.h"
 #include "gui/Theme.h"
 #include "gui/widgets/MacControls.h"
+#include "remoteview/ScreenCapturer.h"
 
 #include <QCloseEvent>
 #include <QHBoxLayout>
@@ -521,6 +522,19 @@ void RemoteViewWindow::updateStatus()
                       "Screen & System Audio Recording), then restart Deskflow there.")
                        .arg(m_client);
 #endif
+    if (m_detail == QLatin1String(deskflow::remote::kSharingDeclined)) {
+      status = tr("Screen sharing declined");
+      noticeTitle = tr("%1 isn't sharing its screen").arg(m_client);
+      noticeDetail =
+          tr("Sharing was declined or stopped on %1. Close this window and open it again to ask again.").arg(m_client);
+    }
+    interactive = false;
+  } else if (m_state == QStringLiteral("waiting")) {
+    state = QStringLiteral("busy");
+    status = tr("Waiting for permission");
+    noticeTitle = tr("Allow screen sharing on %1").arg(m_client);
+    noticeDetail =
+        tr("A dialog has opened on %1: choose the display and click Share. It only asks the first time.").arg(m_client);
     interactive = false;
   } else if (m_state == QStringLiteral("disabled")) {
     status = tr("Viewing turned off");
@@ -532,7 +546,8 @@ void RemoteViewWindow::updateStatus()
     noticeTitle = tr("%1 can't share its screen").arg(m_client);
     noticeDetail = m_detail == QStringLiteral("the client runs an older Deskflow")
                        ? tr("Update Deskflow on %1 to the same version as this computer.").arg(m_client)
-                       : tr("Remote viewing works on macOS, Windows and Linux with X11; Wayland isn't supported yet.");
+                       : tr("Remote viewing works on macOS, Windows and Linux. On Linux with Wayland, Deskflow has to "
+                            "be built with PipeWire.");
     interactive = false;
   } else if (m_state == QStringLiteral("failed")) {
     status = tr("Capture failed");

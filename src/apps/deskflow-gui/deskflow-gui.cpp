@@ -61,6 +61,16 @@ int main(int argc, char *argv[])
     deskflow::platform::setAppId();
 #endif
 
+#if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
+  // On Wayland an app can neither place its windows, keep them on top nor see the clipboard while
+  // it is in the background. Through Xwayland it can, and the clipboard history, screen hints and
+  // screenshot thumbnail need all three.
+  if (deskflow::platform::isWayland() && !qEnvironmentVariableIsEmpty("DISPLAY") &&
+      qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
+    qputenv("QT_QPA_PLATFORM", "xcb");
+  }
+#endif
+
   QCoreApplication::setApplicationName(kAppName);
   QCoreApplication::setOrganizationName(kAppName);
   QCoreApplication::setApplicationVersion(kVersion);

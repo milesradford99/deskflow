@@ -133,6 +133,7 @@ macro(configure_xorg_libs)
   check_library_exists("Xinerama" XineramaQueryExtension "" HAVE_Xinerama)
   check_library_exists("Xi" XISelectEvents "" HAVE_Xi)
   check_library_exists("Xrandr" XRRQueryExtension "" HAVE_Xrandr)
+  check_library_exists("Xfixes" XFixesSelectSelectionInput "" HAVE_Xfixes)
 
   if(HAVE_ICE)
 
@@ -178,6 +179,11 @@ macro(configure_xorg_libs)
 
   if(HAVE_Xrandr)
     list(APPEND libs Xrandr)
+  endif()
+
+  # tells the Wayland backend when the clipboard changes (XWaylandClipboard)
+  if(HAVE_Xfixes)
+    list(APPEND libs Xfixes)
   endif()
 
   # this was outside of the linux scope, not sure why, moving it back inside.

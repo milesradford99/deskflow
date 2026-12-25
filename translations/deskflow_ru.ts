@@ -1890,6 +1890,10 @@ Enabling this setting will disable the server config GUI.</source>
 <context>
     <name>deskflow::gui::clipboard::ClipboardHistory</name>
     <message>
+        <source>Open clipboard history</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Clipboard History</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3160,6 +3164,30 @@ Copy something on any of your computers and it will show up here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Screen sharing declined</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 isn&apos;t sharing its screen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sharing was declined or stopped on %1. Close this window and open it again to ask again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for permission</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allow screen sharing on %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A dialog has opened on %1: choose the display and click Share. It only asks the first time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Viewing turned off</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3184,7 +3212,7 @@ Copy something on any of your computers and it will show up here.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Remote viewing works on macOS, Windows and Linux with X11; Wayland isn&apos;t supported yet.</source>
+        <source>Remote viewing works on macOS, Windows and Linux. On Linux with Wayland, Deskflow has to be built with PipeWire.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3399,6 +3427,10 @@ Copy something on any of your computers and it will show up here.</source>
 </context>
 <context>
     <name>deskflow::gui::screenshot::ScreenshotTool</name>
+    <message>
+        <source>Take a screenshot</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Take Screenshot</source>
         <translation type="unfinished"></translation>

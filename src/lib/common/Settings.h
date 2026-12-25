@@ -53,6 +53,8 @@ public:
     inline static const auto RecentRemoteHosts = QStringLiteral("client/recentRemoteHosts");
     inline static const auto XdpClipboardRetried = QStringLiteral("client/xdpClipboardRetried");
     inline static const auto XdpRestoreToken = QStringLiteral("client/xdpRestoreToken");
+    //! Wayland: lets the remote view share the screen again without asking
+    inline static const auto XdpScreenCastToken = QStringLiteral("client/xdpScreenCastToken");
   };
   struct ClipboardHistory
   {
@@ -137,6 +139,8 @@ public:
     inline static const auto CopyHint = QStringLiteral("gui/copyHint");
     //! Also say when a copy shortcut didn't change the clipboard (macOS).
     inline static const auto CopyHintFailures = QStringLiteral("gui/copyHintFailures");
+    //! Global shortcuts the user turned down when the desktop asked (Wayland), so it isn't asked at every start.
+    inline static const auto DeclinedShortcuts = QStringLiteral("gui/declinedShortcuts");
   };
   struct Log
   {
@@ -399,6 +403,7 @@ private:
     , Gui::CursorHighlight
     , Gui::CopyHint
     , Gui::CopyHintFailures
+    , Gui::DeclinedShortcuts
     , Security::Certificate
     , Security::CheckPeers
     , Security::KeySize
@@ -481,6 +486,7 @@ private:
       Gui::WindowGeometry
     , Client::XdpClipboardRetried
     , Client::XdpRestoreToken
+    , Client::XdpScreenCastToken
     , Server::XdpClipboardRetried
     , Server::XdpRestoreToken
    };
